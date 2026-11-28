@@ -1,22 +1,44 @@
 import React from 'react';
-import { Routes, Route } from 'react-router-dom';
+import { Routes, Route, Navigate } from 'react-router-dom';
 import { Header } from './components/Header';
 import { LandingPage } from './pages/LandingPage';
 import { HomePage } from './pages/HomePage';
 import { HistoryPage } from './pages/HistoryPage';
-import { AuthProvider } from './context/AuthContext';
+import { AuthProvider, useAuth } from './context/AuthContext';
 import { AuthModal } from './components/AuthModal';
+
+const RequireAuth: React.FC<{ children: React.ReactElement }> = ({ children }) => {
+  const { isAuthenticated } = useAuth();
+  if (!isAuthenticated) {
+    return <Navigate to="/" replace />;
+  }
+  return children;
+};
 
 export const App: React.FC = () => {
   return (
     <AuthProvider>
-      <div className="min-h-screen bg-clinical-canvas text-slate-900 flex flex-col font-sans antialiased">
+      <div className="min-h-screen bg-clinical-canvas text-slate-900 flex flex-col font-sans antialiased overflow-x-hidden">
         <Header />
         <main className="flex-1">
           <Routes>
             <Route path="/" element={<LandingPage />} />
-            <Route path="/workstation" element={<HomePage />} />
-            <Route path="/history" element={<HistoryPage />} />
+            <Route
+              path="/workstation"
+              element={
+                <RequireAuth>
+                  <HomePage />
+                </RequireAuth>
+              }
+            />
+            <Route
+              path="/history"
+              element={
+                <RequireAuth>
+                  <HistoryPage />
+                </RequireAuth>
+              }
+            />
             <Route path="*" element={<LandingPage />} />
           </Routes>
         </main>

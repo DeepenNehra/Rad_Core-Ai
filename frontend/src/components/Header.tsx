@@ -63,51 +63,49 @@ export const Header: React.FC = () => {
           </div>
         </Link>
 
-        {/* Navigation */}
-        <nav className="flex items-center space-x-1 bg-slate-100 p-1 rounded-xl border border-slate-200">
-          <Link
-            to="/"
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all ${
-              location.pathname === '/'
-                ? 'bg-white text-slate-900 shadow-xs border border-slate-200'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            <Home className="w-3.5 h-3.5 text-teal-700" />
-            <span>Overview</span>
-          </Link>
-          <Link
-            to="/workstation"
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all ${
-              location.pathname === '/workstation'
-                ? 'bg-white text-slate-900 shadow-xs border border-slate-200'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            <Activity className="w-3.5 h-3.5 text-teal-700" />
-            <span>Workstation</span>
-          </Link>
-          <Link
-            to="/history"
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all ${
-              location.pathname === '/history'
-                ? 'bg-white text-slate-900 shadow-xs border border-slate-200'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            <History className="w-3.5 h-3.5 text-teal-700" />
-            <span>Case History</span>
-            {isAuthenticated ? (
+        {/* Navigation — ONLY visible after clinician signs in */}
+        {isAuthenticated && (
+          <nav className="flex items-center space-x-1 bg-slate-100 p-1 rounded-xl border border-slate-200">
+            <Link
+              to="/"
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all ${
+                location.pathname === '/'
+                  ? 'bg-white text-slate-900 shadow-xs border border-slate-200'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <Home className="w-3.5 h-3.5 text-teal-700" />
+              <span>Overview</span>
+            </Link>
+            <Link
+              to="/workstation"
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all ${
+                location.pathname === '/workstation'
+                  ? 'bg-white text-slate-900 shadow-xs border border-slate-200'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <Activity className="w-3.5 h-3.5 text-teal-700" />
+              <span>Workstation</span>
+            </Link>
+            <Link
+              to="/history"
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all ${
+                location.pathname === '/history'
+                  ? 'bg-white text-slate-900 shadow-xs border border-slate-200'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <History className="w-3.5 h-3.5 text-teal-700" />
+              <span>Case History</span>
               <Unlock className="w-3 h-3 text-emerald-600" />
-            ) : (
-              <Lock className="w-3 h-3 text-amber-600" />
-            )}
-          </Link>
-        </nav>
+            </Link>
+          </nav>
+        )}
 
         {/* Status & Account */}
         <div className="flex items-center space-x-2.5">
-          <div className="hidden lg:flex items-center space-x-2 text-xs bg-slate-50 px-3 py-1.5 rounded-full border border-slate-200">
+          <div className="hidden md:flex items-center space-x-2 text-xs bg-slate-50 px-3 py-1.5 rounded-full border border-slate-200">
             <span
               className={`w-2 h-2 rounded-full ${
                 isHealthy === true
@@ -121,15 +119,24 @@ export const Header: React.FC = () => {
               {isHealthy === true
                 ? `Engine Online (${dbType.toUpperCase()})`
                 : isHealthy === false
-                ? 'Backend Connecting...'
+                ? 'Backend Waking Up...'
                 : 'Checking...'}
             </span>
           </div>
 
-          <div className="hidden xl:flex items-center gap-1.5 text-[10px] font-semibold text-amber-800 bg-amber-50 border border-amber-200 px-2.5 py-1.5 rounded-lg">
-            <ShieldAlert className="w-3.5 h-3.5 text-amber-600" />
-            <span>MD Sign-Off Required</span>
-          </div>
+          {!isAuthenticated && (
+            <div className="hidden sm:flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 bg-slate-100 border border-slate-200 px-2.5 py-1.5 rounded-lg">
+              <Lock className="w-3 h-3 text-amber-600" />
+              <span>Workstation Locked</span>
+            </div>
+          )}
+
+          {isAuthenticated && (
+            <div className="hidden xl:flex items-center gap-1.5 text-[10px] font-semibold text-amber-800 bg-amber-50 border border-amber-200 px-2.5 py-1.5 rounded-lg">
+              <ShieldAlert className="w-3.5 h-3.5 text-amber-600" />
+              <span>MD Sign-Off Required</span>
+            </div>
+          )}
 
           {isAuthenticated && user ? (
             <div className="flex items-center space-x-2 bg-emerald-50/70 border border-emerald-200 rounded-xl pl-3 pr-1.5 py-1">

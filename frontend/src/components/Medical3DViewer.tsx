@@ -1,329 +1,377 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { Rotate3d, Layers, Brain, Bone } from 'lucide-react';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { RotateCw, Loader2, Maximize2 } from 'lucide-react';
 
-type SpecimenMode = 'thorax' | 'cranial' | 'skeletal';
+type SpecimenKey = 'skeleton' | 'heart' | 'brain';
 
-const SPECIMENS: { key: SpecimenMode; label: string; subtitle: string; icon: React.FC<{ className?: string }> }[] = [
-  { key: 'thorax', label: 'Thorax & Lungs', subtitle: 'BioViL-T Chest Pipeline', icon: Layers },
-  { key: 'cranial', label: 'Cranial / Neuro', subtitle: 'BiomedCLIP Brain MRI/CT', icon: Brain },
-  { key: 'skeletal', label: 'Bone & Joint', subtitle: 'All-Body Fracture X-Ray', icon: Bone },
+interface SpecimenConfig {
+  id: SpecimenKey;
+  label: string;
+  subtitle: string;
+  modelUrl: string;
+  targetSize: number;
+  cameraPos: [number, number, number];
+  autoRotateSpeed: number;
+  badge: string;
+}
+
+const SPECIMENS: SpecimenConfig[] = [
+  {
+    id: 'skeleton',
+    label: 'Full Skeleton',
+    subtitle: 'All-Body Fracture & Chest X-Ray',
+    modelUrl: '/models/skeleton.glb',
+    targetSize: 3.15,
+    cameraPos: [0.6, 0.35, 3.85],
+    autoRotateSpeed: 1.15,
+    badge: 'BodyParts3D Real Anatomical Mesh',
+  },
+  {
+    id: 'heart',
+    label: 'Heart & Vessels',
+    subtitle: 'Cardiomegaly & Thoracic CT/X-Ray',
+    modelUrl: '/models/heart.glb',
+    targetSize: 2.35,
+    cameraPos: [0.55, 0.25, 3.3],
+    autoRotateSpeed: 1.4,
+    badge: '3D Anatomical Cardiac Specimen',
+  },
+  {
+    id: 'brain',
+    label: 'Brain Atlas',
+    subtitle: 'Neuro MRI & Cranial CT Triage',
+    modelUrl: '/models/brain.glb',
+    targetSize: 2.45,
+    cameraPos: [1.9, 0.75, 2.75],
+    autoRotateSpeed: 1.35,
+    badge: '3D Cortical & Neuro Atlas Mesh',
+  },
 ];
 
 export const Medical3DViewer: React.FC = () => {
-  const mountRef = useRef<HTMLDivElement>(null);
-  const [mode, setMode] = useState<SpecimenMode>('thorax');
-  const isDraggingRef = useRef(false);
-  const prevMouseRef = useRef({ x: 0, y: 0 });
-  const targetRotRef = useRef({ x: 0.15, y: 0.4 });
+  const mountRef = useRef<HTMLDivElement | null>(null);
+  const controlsRef = useRef<OrbitControls | null>(null);
+  const activeCameraPosRef = useRef<[number, number, number]>([0.6, 0.35, 3.85]);
+
+  const [activeSpecimen, setActiveSpecimen] = useState<SpecimenKey>('skeleton');
+  const [loadProgress, setLoadProgress] = useState<number>(0);
+  const [isLoadingModel, setIsLoadingModel] = useState<boolean>(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  const currentSpec = SPECIMENS.find((s) => s.id === activeSpecimen) || SPECIMENS[0];
+
+  const handleResetView = () => {
+    const controls = controlsRef.current;
+    if (!controls) return;
+    const [cx, cy, cz] = activeCameraPosRef.current;
+    controls.object.position.set(cx, cy, cz);
+    controls.target.set(0, 0, 0);
+    controls.update();
+  };
 
   useEffect(() => {
     const container = mountRef.current;
     if (!container) return;
 
-    const width = container.clientWidth || 420;
-    const height = container.clientHeight || 340;
+    const width = container.clientWidth || 560;
+    const height = container.clientHeight || 360;
 
     const scene = new THREE.Scene();
 
-    const camera = new THREE.PerspectiveCamera(40, width / height, 0.1, 100);
-    camera.position.set(0, 0.2, 6.2);
+    const camera = new THREE.PerspectiveCamera(40, width / height, 0.05, 100);
+    camera.position.set(...currentSpec.cameraPos);
+    activeCameraPosRef.current = currentSpec.cameraPos;
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-    renderer.setSize(width, height);
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      alpha: true,
+      powerPreference: 'high-performance',
+    });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(width, height);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.12;
     container.innerHTML = '';
     container.appendChild(renderer.domElement);
 
-    // Clinical Studio Lighting
-    const ambientLight = new THREE.AmbientLight(0xffffff, 1.35);
-    scene.add(ambientLight);
+    // Clinical Studio IBL environment for realistic anatomical surface shading
+    const pmremGenerator = new THREE.PMREMGenerator(renderer);
+    const envTexture = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
+    scene.environment = envTexture;
 
-    const keyLight = new THREE.DirectionalLight(0xffffff, 1.8);
+    const hemiLight = new THREE.HemisphereLight(0xffffff, 0xcbd5e1, 0.85);
+    scene.add(hemiLight);
+
+    const keyLight = new THREE.DirectionalLight(0xfffbeb, 1.55);
     keyLight.position.set(4, 6, 5);
     scene.add(keyLight);
 
-    const rimLight = new THREE.DirectionalLight(0x0f766e, 1.1);
-    rimLight.position.set(-5, -2, -4);
-    scene.add(rimLight);
-
-    const fillLight = new THREE.PointLight(0x0284c7, 0.8);
-    fillLight.position.set(0, -3, 4);
+    const fillLight = new THREE.DirectionalLight(0xe0f2fe, 0.75);
+    fillLight.position.set(-5, 2, -4);
     scene.add(fillLight);
 
-    const rootGroup = new THREE.Group();
-    scene.add(rootGroup);
+    const rimLight = new THREE.DirectionalLight(0x99f6e4, 0.55);
+    rimLight.position.set(0, -3, -5);
+    scene.add(rimLight);
 
-    // Materials (Clean Clinical Palette: Slate Bone, Teal Focus, Sky Tissue)
-    const boneMat = new THREE.MeshPhysicalMaterial({
-      color: 0xe2e8f0,
-      roughness: 0.35,
-      metalness: 0.05,
-      clearcoat: 0.25,
-    });
-    const spineMat = new THREE.MeshStandardMaterial({
-      color: 0xcbd5e1,
-      roughness: 0.45,
-    });
-    const tealAccentMat = new THREE.MeshStandardMaterial({
+    // Subtle calibration floor ring
+    const ringGeo = new THREE.RingGeometry(1.18, 1.21, 72);
+    const ringMat = new THREE.MeshBasicMaterial({
       color: 0x0f766e,
-      roughness: 0.25,
-      metalness: 0.15,
-    });
-    const softTissueMat = new THREE.MeshPhysicalMaterial({
-      color: 0x0ea5e9,
       transparent: true,
-      opacity: 0.28,
-      roughness: 0.2,
+      opacity: 0.2,
       side: THREE.DoubleSide,
     });
-    const wireframeMat = new THREE.MeshBasicMaterial({
-      color: 0x0f766e,
-      wireframe: true,
-      transparent: true,
-      opacity: 0.22,
-    });
-    const ringMat = new THREE.MeshBasicMaterial({
-      color: 0x0369a1,
-      transparent: true,
-      opacity: 0.35,
-    });
+    const ring = new THREE.Mesh(ringGeo, ringMat);
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = -1.62;
+    scene.add(ring);
 
-    const buildThorax = () => {
-      // Thoracic Spine Column
-      for (let i = -5; i <= 5; i++) {
-        const vertebra = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.16, 0.18, 0.2, 16),
-          spineMat
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.enablePan = false;
+    controls.minDistance = 1.6;
+    controls.maxDistance = 7.5;
+    controls.autoRotate = true;
+    controls.autoRotateSpeed = currentSpec.autoRotateSpeed;
+    controls.target.set(0, 0, 0);
+    controlsRef.current = controls;
+
+    // Pause auto-rotation briefly while dragging, resume smoothly after
+    let resumeTimer: number | null = null;
+    const onControlStart = () => {
+      controls.autoRotate = false;
+      if (resumeTimer) window.clearTimeout(resumeTimer);
+    };
+    const onControlEnd = () => {
+      if (resumeTimer) window.clearTimeout(resumeTimer);
+      resumeTimer = window.setTimeout(() => {
+        controls.autoRotate = true;
+      }, 2200);
+    };
+    controls.addEventListener('start', onControlStart);
+    controls.addEventListener('end', onControlEnd);
+
+    // Load Real GLB Anatomical Asset
+    const dracoLoader = new DRACOLoader();
+    dracoLoader.setDecoderPath('/draco/');
+
+    const loader = new GLTFLoader();
+    loader.setDRACOLoader(dracoLoader);
+
+    let loadedModel: THREE.Object3D | null = null;
+    let isDisposed = false;
+
+    setIsLoadingModel(true);
+    setLoadProgress(5);
+    setLoadError(null);
+
+    loader.load(
+      currentSpec.modelUrl,
+      (gltf) => {
+        if (isDisposed) return;
+
+        const root = gltf.scene;
+        // Center and normalize physical proportions inside the studio viewport
+        const box = new THREE.Box3().setFromObject(root);
+        const size = new THREE.Vector3();
+        const center = new THREE.Vector3();
+        box.getSize(size);
+        box.getCenter(center);
+
+        const maxDim = Math.max(size.x, size.y, size.z) || 1;
+        const scale = currentSpec.targetSize / maxDim;
+        root.scale.setScalar(scale);
+        root.position.set(
+          -center.x * scale,
+          -center.y * scale + 0.04,
+          -center.z * scale
         );
-        vertebra.position.set(0, i * 0.26, -0.68);
-        rootGroup.add(vertebra);
-      }
 
-      // Sternum
-      const sternum = new THREE.Mesh(
-        new THREE.BoxGeometry(0.24, 1.55, 0.1),
-        boneMat
-      );
-      sternum.position.set(0, 0.15, 0.72);
-      rootGroup.add(sternum);
-
-      // Curved Bilateral Rib Pairs (6 anatomical pairs)
-      for (let r = 0; r < 6; r++) {
-        const y = 0.82 - r * 0.31;
-        const spread = 0.85 + Math.sin((r / 5) * Math.PI * 0.82) * 0.45;
-        const depth = 0.72 + Math.sin((r / 5) * Math.PI * 0.7) * 0.16;
-
-        [-1, 1].forEach((side) => {
-          const curve = new THREE.CatmullRomCurve3([
-            new THREE.Vector3(side * 0.12, y + 0.08, -0.64),
-            new THREE.Vector3(side * (spread * 0.85), y + 0.04, -0.35),
-            new THREE.Vector3(side * spread, y - 0.06, 0.12),
-            new THREE.Vector3(side * (spread * 0.55), y - 0.14, depth * 0.78),
-            new THREE.Vector3(side * 0.12, y - 0.12, 0.7),
-          ]);
-          const ribGeo = new THREE.TubeGeometry(curve, 24, 0.048, 10, false);
-          const rib = new THREE.Mesh(ribGeo, boneMat);
-          rootGroup.add(rib);
+        // Enhance anatomical PBR readability on light clinical background
+        root.traverse((child) => {
+          if ((child as THREE.Mesh).isMesh) {
+            const mesh = child as THREE.Mesh;
+            mesh.castShadow = false;
+            mesh.receiveShadow = false;
+            const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+            mats.forEach((mat) => {
+              if (!mat) return;
+              if ('envMapIntensity' in mat) {
+                (mat as THREE.MeshStandardMaterial).envMapIntensity = 0.9;
+              }
+              // Keep realistic ivory-bone tint if skeleton has default neutral material without texture
+              if (
+                currentSpec.id === 'skeleton' &&
+                mat instanceof THREE.MeshStandardMaterial &&
+                !mat.map
+              ) {
+                const lum =
+                  mat.color.r * 0.299 + mat.color.g * 0.587 + mat.color.b * 0.114;
+                if (lum > 0.85 || lum < 0.15) {
+                  mat.color.setHex(0xdfd7c8);
+                  mat.roughness = 0.58;
+                  mat.metalness = 0.04;
+                }
+              }
+              mat.needsUpdate = true;
+            });
+          }
         });
+
+        loadedModel = root;
+        scene.add(root);
+        setIsLoadingModel(false);
+        setLoadProgress(100);
+      },
+      (xhr) => {
+        if (isDisposed) return;
+        if (xhr.total > 0) {
+          const pct = Math.min(99, Math.round((xhr.loaded / xhr.total) * 100));
+          setLoadProgress(pct);
+        }
+      },
+      (err) => {
+        if (isDisposed) return;
+        console.error('Failed to load anatomical GLB:', err);
+        setLoadError('Could not load 3D anatomical mesh.');
+        setIsLoadingModel(false);
       }
-
-      // Left & Right Translucent Lung Volumes + Wireframe Mesh
-      [-1, 1].forEach((side) => {
-        const lungGeo = new THREE.SphereGeometry(0.68, 24, 24);
-        lungGeo.scale(0.68, 1.38, 0.75);
-        const lung = new THREE.Mesh(lungGeo, softTissueMat);
-        lung.position.set(side * 0.55, 0.1, -0.02);
-        rootGroup.add(lung);
-
-        const lungWire = new THREE.Mesh(lungGeo, wireframeMat);
-        lungWire.position.copy(lung.position);
-        rootGroup.add(lungWire);
-      });
-
-      // Localized Right Lower Lobe Diagnostic Marker Ring
-      const roiMarker = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.025, 16, 40), tealAccentMat);
-      roiMarker.position.set(-0.55, -0.38, 0.42);
-      rootGroup.add(roiMarker);
-    };
-
-    const buildCranial = () => {
-      // Cerebral Hemispheres
-      [-1, 1].forEach((side) => {
-        const hemiGeo = new THREE.SphereGeometry(0.95, 28, 24);
-        hemiGeo.scale(0.62, 0.88, 1.12);
-        const hemi = new THREE.Mesh(hemiGeo, softTissueMat);
-        hemi.position.set(side * 0.48, 0.05, 0);
-        rootGroup.add(hemi);
-
-        const wire = new THREE.Mesh(hemiGeo, wireframeMat);
-        wire.position.copy(hemi.position);
-        rootGroup.add(wire);
-      });
-
-      // Outer Cranial Reference Shell
-      const craniumGeo = new THREE.SphereGeometry(1.32, 24, 20);
-      craniumGeo.scale(0.92, 0.96, 1.12);
-      const craniumWire = new THREE.Mesh(
-        craniumGeo,
-        new THREE.MeshBasicMaterial({ color: 0x94a3b8, wireframe: true, transparent: true, opacity: 0.25 })
-      );
-      rootGroup.add(craniumWire);
-
-      // Axial MRI Slice Plane Ring
-      const sliceRing = new THREE.Mesh(new THREE.TorusGeometry(1.48, 0.02, 12, 64), ringMat);
-      sliceRing.rotation.x = Math.PI / 2;
-      sliceRing.position.y = -0.15;
-      rootGroup.add(sliceRing);
-
-      // Occipital Focal Lesion Sphere
-      const lesion = new THREE.Mesh(new THREE.SphereGeometry(0.18, 20, 20), tealAccentMat);
-      lesion.position.set(-0.42, -0.18, -0.62);
-      rootGroup.add(lesion);
-    };
-
-    const buildSkeletal = () => {
-      // Long Bone Diaphysis (Femur / Humerus representation)
-      const shaft = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.24, 0.22, 2.3, 24),
-        boneMat
-      );
-      shaft.rotation.z = 0.22;
-      rootGroup.add(shaft);
-
-      // Proximal Head & Neck
-      const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 0.55, 20), boneMat);
-      neck.position.set(-0.48, 1.15, 0);
-      neck.rotation.z = 0.85;
-      rootGroup.add(neck);
-
-      const head = new THREE.Mesh(new THREE.SphereGeometry(0.32, 24, 24), boneMat);
-      head.position.set(-0.74, 1.32, 0);
-      rootGroup.add(head);
-
-      // Distal Condyles
-      [-0.18, 0.18].forEach((offset) => {
-        const condyle = new THREE.Mesh(new THREE.SphereGeometry(0.27, 20, 20), boneMat);
-        condyle.position.set(0.26 + offset, -1.18, 0);
-        rootGroup.add(condyle);
-      });
-
-      // Cortical Fracture Localization Ring
-      const fxRing = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.032, 16, 48), tealAccentMat);
-      fxRing.rotation.x = Math.PI / 2 - 0.2;
-      fxRing.position.set(0.02, 0.05, 0);
-      rootGroup.add(fxRing);
-
-      const scanHalo = new THREE.Mesh(new THREE.TorusGeometry(0.85, 0.014, 12, 64), ringMat);
-      scanHalo.rotation.x = Math.PI / 2;
-      scanHalo.position.set(0.02, 0.05, 0);
-      rootGroup.add(scanHalo);
-    };
-
-    if (mode === 'thorax') buildThorax();
-    else if (mode === 'cranial') buildCranial();
-    else buildSkeletal();
-
-    // Base Orbit Ring
-    const baseRing = new THREE.Mesh(
-      new THREE.TorusGeometry(1.85, 0.012, 12, 80),
-      new THREE.MeshBasicMaterial({ color: 0xcbd5e1, transparent: true, opacity: 0.65 })
     );
-    baseRing.rotation.x = Math.PI / 2;
-    baseRing.position.y = -1.75;
-    scene.add(baseRing);
-
-    let animFrame = 0;
-    const animate = () => {
-      animFrame = requestAnimationFrame(animate);
-      if (!isDraggingRef.current) {
-        targetRotRef.current.y += 0.0055;
-      }
-      rootGroup.rotation.y += (targetRotRef.current.y - rootGroup.rotation.y) * 0.1;
-      rootGroup.rotation.x += (targetRotRef.current.x - rootGroup.rotation.x) * 0.1;
-      renderer.render(scene, camera);
-    };
-    animate();
 
     const handleResize = () => {
       if (!container) return;
-      const w = container.clientWidth || 420;
-      const h = container.clientHeight || 340;
+      const w = container.clientWidth || 560;
+      const h = container.clientHeight || 360;
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       renderer.setSize(w, h);
     };
     window.addEventListener('resize', handleResize);
 
+    let rafId = 0;
+    const animate = () => {
+      rafId = requestAnimationFrame(animate);
+      controls.update();
+      renderer.render(scene, camera);
+    };
+    animate();
+
     return () => {
-      cancelAnimationFrame(animFrame);
+      isDisposed = true;
+      cancelAnimationFrame(rafId);
+      if (resumeTimer) window.clearTimeout(resumeTimer);
       window.removeEventListener('resize', handleResize);
+      controls.removeEventListener('start', onControlStart);
+      controls.removeEventListener('end', onControlEnd);
+      controls.dispose();
+      dracoLoader.dispose();
+
+      if (loadedModel) {
+        loadedModel.traverse((obj) => {
+          if ((obj as THREE.Mesh).isMesh) {
+            const m = obj as THREE.Mesh;
+            m.geometry?.dispose();
+            const mats = Array.isArray(m.material) ? m.material : [m.material];
+            mats.forEach((mat) => mat?.dispose());
+          }
+        });
+      }
+      ringGeo.dispose();
+      ringMat.dispose();
+      envTexture.dispose();
+      pmremGenerator.dispose();
       renderer.dispose();
     };
-  }, [mode]);
-
-  const onPointerDown = (e: React.PointerEvent) => {
-    isDraggingRef.current = true;
-    prevMouseRef.current = { x: e.clientX, y: e.clientY };
-  };
-
-  const onPointerMove = (e: React.PointerEvent) => {
-    if (!isDraggingRef.current) return;
-    const dx = e.clientX - prevMouseRef.current.x;
-    const dy = e.clientY - prevMouseRef.current.y;
-    targetRotRef.current.y += dx * 0.01;
-    targetRotRef.current.x = Math.max(-0.6, Math.min(0.6, targetRotRef.current.x + dy * 0.01));
-    prevMouseRef.current = { x: e.clientX, y: e.clientY };
-  };
-
-  const onPointerUp = () => {
-    isDraggingRef.current = false;
-  };
+  }, [activeSpecimen]);
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-      {/* Top Specimen Bar */}
-      <div className="px-4 py-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70">
-        <div className="flex items-center gap-2">
-          <Rotate3d className="w-4 h-4 text-teal-700" />
-          <span className="text-xs font-semibold text-slate-800">
-            Interactive 3D Anatomical Preview
+    <div className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
+      {/* Top Bar */}
+      <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between gap-2 bg-slate-50/70">
+        <div className="flex items-center gap-2 min-w-0">
+          <RotateCw className="w-4 h-4 text-teal-700 animate-[spin_10s_linear_infinite] flex-shrink-0" />
+          <span className="text-xs font-semibold text-slate-800 truncate">
+            Real 3D Anatomical Viewer
+          </span>
+          <span className="hidden sm:inline-block text-[10px] font-medium px-2 py-0.5 rounded-md bg-teal-50 text-teal-800 border border-teal-200 flex-shrink-0">
+            {currentSpec.badge}
           </span>
         </div>
-        <span className="text-[11px] text-slate-500">Drag to rotate</span>
+
+        <div className="flex items-center gap-2 flex-shrink-0">
+          <span className="text-[11px] text-slate-500 hidden sm:inline">
+            Drag to rotate • Scroll to zoom
+          </span>
+          <button
+            type="button"
+            onClick={handleResetView}
+            className="px-2 py-1 rounded-md bg-white hover:bg-slate-100 border border-slate-200 text-[11px] font-medium text-slate-700 flex items-center gap-1 transition-colors"
+            title="Reset 3D camera"
+          >
+            <Maximize2 className="w-3 h-3 text-teal-700" />
+            <span>Reset</span>
+          </button>
+        </div>
       </div>
 
-      {/* 3D Canvas */}
-      <div
-        ref={mountRef}
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={onPointerUp}
-        onPointerLeave={onPointerUp}
-        className="w-full h-[300px] sm:h-[330px] cursor-grab active:cursor-grabbing bg-gradient-to-b from-slate-50 to-teal-50/30 select-none"
-      />
+      {/* 3D Canvas Stage */}
+      <div className="relative h-[340px] sm:h-[380px] w-full bg-[radial-gradient(circle_at_50%_40%,#ffffff_0%,#eef2f6_100%)]">
+        <div
+          ref={mountRef}
+          className="w-full h-full cursor-grab active:cursor-grabbing"
+        />
 
-      {/* Modality Switcher */}
-      <div className="p-2.5 border-t border-slate-100 bg-white grid grid-cols-3 gap-2">
-        {SPECIMENS.map((s) => {
-          const Icon = s.icon;
-          const active = mode === s.key;
+        {/* Loading Overlay */}
+        {isLoadingModel && (
+          <div className="absolute inset-0 bg-white/80 backdrop-blur-xs flex flex-col items-center justify-center p-6 text-center pointer-events-none">
+            <Loader2 className="w-7 h-7 text-teal-700 animate-spin mb-2.5" />
+            <p className="text-xs font-semibold text-slate-800">
+              Loading 3D {currentSpec.label} Mesh... {loadProgress}%
+            </p>
+            <div className="w-44 h-1.5 bg-slate-200 rounded-full overflow-hidden mt-2">
+              <div
+                className="h-full bg-teal-700 transition-all duration-200"
+                style={{ width: `${Math.max(8, loadProgress)}%` }}
+              />
+            </div>
+          </div>
+        )}
+
+        {loadError && (
+          <div className="absolute inset-0 flex items-center justify-center p-4 text-center">
+            <span className="text-xs text-rose-700 bg-rose-50 border border-rose-200 px-3 py-2 rounded-lg">
+              {loadError}
+            </span>
+          </div>
+        )}
+      </div>
+
+      {/* Specimen Selector Tabs */}
+      <div className="p-3 bg-white border-t border-slate-100 grid grid-cols-3 gap-2">
+        {SPECIMENS.map((spec) => {
+          const isActive = spec.id === activeSpecimen;
           return (
             <button
-              key={s.key}
+              key={spec.id}
               type="button"
-              onClick={() => setMode(s.key)}
-              className={`px-2.5 py-2 rounded-xl border text-left transition-all ${
-                active
-                  ? 'bg-teal-50 border-teal-600/40 text-teal-900 shadow-xs'
-                  : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+              onClick={() => setActiveSpecimen(spec.id)}
+              className={`px-3 py-2 rounded-xl text-left border transition-all min-w-0 ${
+                isActive
+                  ? 'bg-teal-50 border-teal-600/40 text-teal-900 shadow-2xs'
+                  : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
               }`}
             >
-              <div className="flex items-center gap-1.5 text-xs font-semibold">
-                <Icon className={`w-3.5 h-3.5 ${active ? 'text-teal-700' : 'text-slate-400'}`} />
-                <span className="truncate">{s.label}</span>
-              </div>
-              <p className="text-[10px] text-slate-500 mt-0.5 truncate">{s.subtitle}</p>
+              <span className="block text-xs font-semibold truncate">{spec.label}</span>
+              <span className="block text-[10px] text-slate-500 mt-0.5 truncate">
+                {spec.subtitle}
+              </span>
             </button>
           );
         })}
