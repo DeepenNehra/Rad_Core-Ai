@@ -25,37 +25,37 @@ const SPECIMENS: SpecimenConfig[] = [
     label: 'Full Skeleton',
     subtitle: 'All-Body Fracture & Chest X-Ray',
     modelUrl: '/models/skeleton.glb',
-    targetSize: 3.15,
-    cameraPos: [0.6, 0.35, 3.85],
-    autoRotateSpeed: 1.15,
-    badge: 'BodyParts3D Real Anatomical Mesh',
+    targetSize: 2.85,
+    cameraPos: [0.65, 0.35, 3.65],
+    autoRotateSpeed: 1.05,
+    badge: 'BodyParts3D Skeletal Mesh',
   },
   {
     id: 'heart',
     label: 'Heart & Vessels',
     subtitle: 'Cardiomegaly & Thoracic CT/X-Ray',
     modelUrl: '/models/heart.glb',
-    targetSize: 2.35,
-    cameraPos: [0.55, 0.25, 3.3],
-    autoRotateSpeed: 1.4,
-    badge: '3D Anatomical Cardiac Specimen',
+    targetSize: 2.25,
+    cameraPos: [0.5, 0.25, 3.1],
+    autoRotateSpeed: 1.25,
+    badge: 'Anatomical Cardiac Specimen',
   },
   {
     id: 'brain',
     label: 'Brain Atlas',
     subtitle: 'Neuro MRI & Cranial CT Triage',
     modelUrl: '/models/brain.glb',
-    targetSize: 2.45,
-    cameraPos: [1.9, 0.75, 2.75],
-    autoRotateSpeed: 1.35,
-    badge: '3D Cortical & Neuro Atlas Mesh',
+    targetSize: 2.2,
+    cameraPos: [1.85, 0.72, 2.55],
+    autoRotateSpeed: 1.2,
+    badge: 'Cortical & Vascular Atlas',
   },
 ];
 
 export const Medical3DViewer: React.FC = () => {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const controlsRef = useRef<OrbitControls | null>(null);
-  const activeCameraPosRef = useRef<[number, number, number]>([0.6, 0.35, 3.85]);
+  const activeCameraPosRef = useRef<[number, number, number]>([0.65, 0.35, 3.65]);
 
   const [activeSpecimen, setActiveSpecimen] = useState<SpecimenKey>('skeleton');
   const [loadProgress, setLoadProgress] = useState<number>(0);
@@ -82,7 +82,7 @@ export const Medical3DViewer: React.FC = () => {
 
     const scene = new THREE.Scene();
 
-    const camera = new THREE.PerspectiveCamera(40, width / height, 0.05, 100);
+    const camera = new THREE.PerspectiveCamera(38, width / height, 0.05, 100);
     camera.position.set(...currentSpec.cameraPos);
     activeCameraPosRef.current = currentSpec.cameraPos;
 
@@ -95,55 +95,78 @@ export const Medical3DViewer: React.FC = () => {
     renderer.setSize(width, height);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.12;
+    renderer.toneMappingExposure = 0.94;
     container.innerHTML = '';
     container.appendChild(renderer.domElement);
 
-    // Clinical Studio IBL environment for realistic anatomical surface shading
+    // Controlled dark PACS studio IBL so bone, vessels, and brain sulci have crisp depth
     const pmremGenerator = new THREE.PMREMGenerator(renderer);
     const envTexture = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
     scene.environment = envTexture;
 
-    const hemiLight = new THREE.HemisphereLight(0xffffff, 0xcbd5e1, 0.85);
+    const hemiLight = new THREE.HemisphereLight(0xf8fafc, 0x1e293b, 0.55);
     scene.add(hemiLight);
 
-    const keyLight = new THREE.DirectionalLight(0xfffbeb, 1.55);
+    const keyLight = new THREE.DirectionalLight(0xfffbeb, 1.35);
     keyLight.position.set(4, 6, 5);
     scene.add(keyLight);
 
-    const fillLight = new THREE.DirectionalLight(0xe0f2fe, 0.75);
+    const fillLight = new THREE.DirectionalLight(0x93c5fd, 0.65);
     fillLight.position.set(-5, 2, -4);
     scene.add(fillLight);
 
-    const rimLight = new THREE.DirectionalLight(0x99f6e4, 0.55);
-    rimLight.position.set(0, -3, -5);
+    const rimLight = new THREE.DirectionalLight(0x2dd4bf, 0.75);
+    rimLight.position.set(0, 3, -5);
     scene.add(rimLight);
 
-    // Subtle calibration floor ring
-    const ringGeo = new THREE.RingGeometry(1.18, 1.21, 72);
-    const ringMat = new THREE.MeshBasicMaterial({
-      color: 0x0f766e,
+    // Grounded clinical turntable pedestal (positioned dynamically right under box.min.y)
+    const pedestalGroup = new THREE.Group();
+    const baseDiscGeo = new THREE.CylinderGeometry(1.12, 1.24, 0.06, 64);
+    const baseDiscMat = new THREE.MeshStandardMaterial({
+      color: 0x1e293b,
+      metalness: 0.35,
+      roughness: 0.45,
+      envMapIntensity: 0.6,
+    });
+    const baseDisc = new THREE.Mesh(baseDiscGeo, baseDiscMat);
+
+    const outerRingGeo = new THREE.RingGeometry(1.18, 1.22, 72);
+    const outerRingMat = new THREE.MeshBasicMaterial({
+      color: 0x14b8a6,
       transparent: true,
-      opacity: 0.2,
+      opacity: 0.5,
       side: THREE.DoubleSide,
     });
-    const ring = new THREE.Mesh(ringGeo, ringMat);
-    ring.rotation.x = Math.PI / 2;
-    ring.position.y = -1.62;
-    scene.add(ring);
+    const outerRing = new THREE.Mesh(outerRingGeo, outerRingMat);
+    outerRing.rotation.x = -Math.PI / 2;
+    outerRing.position.y = 0.032;
+
+    const innerRingGeo = new THREE.RingGeometry(0.76, 0.78, 64);
+    const innerRingMat = new THREE.MeshBasicMaterial({
+      color: 0x38bdf8,
+      transparent: true,
+      opacity: 0.28,
+      side: THREE.DoubleSide,
+    });
+    const innerRing = new THREE.Mesh(innerRingGeo, innerRingMat);
+    innerRing.rotation.x = -Math.PI / 2;
+    innerRing.position.y = 0.033;
+
+    pedestalGroup.add(baseDisc, outerRing, innerRing);
+    pedestalGroup.visible = false;
+    scene.add(pedestalGroup);
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.dampingFactor = 0.06;
     controls.enablePan = false;
     controls.minDistance = 1.6;
-    controls.maxDistance = 7.5;
+    controls.maxDistance = 6.8;
     controls.autoRotate = true;
     controls.autoRotateSpeed = currentSpec.autoRotateSpeed;
     controls.target.set(0, 0, 0);
     controlsRef.current = controls;
 
-    // Pause auto-rotation briefly while dragging, resume smoothly after
     let resumeTimer: number | null = null;
     const onControlStart = () => {
       controls.autoRotate = false;
@@ -158,7 +181,6 @@ export const Medical3DViewer: React.FC = () => {
     controls.addEventListener('start', onControlStart);
     controls.addEventListener('end', onControlEnd);
 
-    // Load Real GLB Anatomical Asset
     const dracoLoader = new DRACOLoader();
     dracoLoader.setDecoderPath('/draco/');
 
@@ -178,8 +200,67 @@ export const Medical3DViewer: React.FC = () => {
         if (isDisposed) return;
 
         const root = gltf.scene;
-        // Center and normalize physical proportions inside the studio viewport
-        const box = new THREE.Box3().setFromObject(root);
+
+        // Special anatomical framing for brain.glb: trim long lower spinal cord/nerve threads
+        // so the brain + brainstem stays large and rests squarely on the turntable pedestal.
+        if (currentSpec.id === 'brain') {
+          root.updateMatrixWorld(true);
+          const cortexBox = new THREE.Box3();
+          root.traverse((child) => {
+            if ((child as THREE.Mesh).isMesh) {
+              const name = (child.name || '').toLowerCase();
+              const matName =
+                !Array.isArray((child as THREE.Mesh).material) &&
+                ((child as THREE.Mesh).material as THREE.Material)?.name
+                  ? ((child as THREE.Mesh).material as THREE.Material).name.toLowerCase()
+                  : '';
+              if (
+                name.includes('lobe') ||
+                name.includes('cerebell') ||
+                name.includes('cortex') ||
+                matName.includes('temporal lobe') ||
+                matName === 'brain'
+              ) {
+                cortexBox.expandByObject(child);
+              }
+            }
+          });
+
+          const cutoffY = !cortexBox.isEmpty() ? cortexBox.min.y - 0.14 : -Infinity;
+          root.traverse((child) => {
+            if ((child as THREE.Mesh).isMesh) {
+              const mesh = child as THREE.Mesh;
+              const name = (mesh.name || '').toLowerCase();
+              const meshBox = new THREE.Box3().setFromObject(mesh);
+              if (
+                name.includes('spinal') ||
+                name.includes('lumbar') ||
+                name.includes('sacral') ||
+                name.includes('coccy') ||
+                name.includes('thoracic') ||
+                name.includes('cauda') ||
+                name.includes('filum') ||
+                meshBox.max.y < cutoffY ||
+                meshBox.min.y < cutoffY - 0.15
+              ) {
+                mesh.visible = false;
+              }
+            }
+          });
+        }
+
+        // Compute visible bounding box only so framing is exact
+        root.updateMatrixWorld(true);
+        const box = new THREE.Box3();
+        root.traverse((child) => {
+          if ((child as THREE.Mesh).isMesh && child.visible) {
+            box.expandByObject(child);
+          }
+        });
+        if (box.isEmpty()) {
+          box.setFromObject(root);
+        }
+
         const size = new THREE.Vector3();
         const center = new THREE.Vector3();
         box.getSize(size);
@@ -190,34 +271,49 @@ export const Medical3DViewer: React.FC = () => {
         root.scale.setScalar(scale);
         root.position.set(
           -center.x * scale,
-          -center.y * scale + 0.04,
+          -center.y * scale + 0.06,
           -center.z * scale
         );
 
-        // Enhance anatomical PBR readability on light clinical background
+        // Apply rich anatomical PBR shading tailored to dark clinical studio
         root.traverse((child) => {
-          if ((child as THREE.Mesh).isMesh) {
+          if ((child as THREE.Mesh).isMesh && child.visible) {
             const mesh = child as THREE.Mesh;
-            mesh.castShadow = false;
-            mesh.receiveShadow = false;
             const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
             mats.forEach((mat) => {
               if (!mat) return;
               if ('envMapIntensity' in mat) {
-                (mat as THREE.MeshStandardMaterial).envMapIntensity = 0.9;
+                (mat as THREE.MeshStandardMaterial).envMapIntensity = 0.45;
               }
-              // Keep realistic ivory-bone tint if skeleton has default neutral material without texture
-              if (
-                currentSpec.id === 'skeleton' &&
-                mat instanceof THREE.MeshStandardMaterial &&
-                !mat.map
-              ) {
-                const lum =
-                  mat.color.r * 0.299 + mat.color.g * 0.587 + mat.color.b * 0.114;
-                if (lum > 0.85 || lum < 0.15) {
-                  mat.color.setHex(0xdfd7c8);
-                  mat.roughness = 0.58;
-                  mat.metalness = 0.04;
+              if (mat instanceof THREE.MeshStandardMaterial) {
+                const matName = (mat.name || '').toLowerCase();
+                if (currentSpec.id === 'skeleton' && !mat.map) {
+                  const lum =
+                    mat.color.r * 0.299 + mat.color.g * 0.587 + mat.color.b * 0.114;
+                  if (lum > 0.85 || lum < 0.15) {
+                    mat.color.setHex(0xe5dec9);
+                    mat.roughness = 0.52;
+                    mat.metalness = 0.05;
+                  }
+                } else if (currentSpec.id === 'brain' && !mat.map) {
+                  // Replace flat default white cortical materials with natural neuro tissue tones
+                  if (matName.includes('temporal lobe') || matName === 'brain') {
+                    mat.color.setHex(0xdca094);
+                    mat.roughness = 0.48;
+                    mat.metalness = 0.04;
+                  } else if (matName.includes('artery')) {
+                    mat.color.setHex(0xdc2626);
+                    mat.roughness = 0.35;
+                  } else if (matName.includes('nerve')) {
+                    mat.color.setHex(0xeab308);
+                    mat.roughness = 0.45;
+                  } else if (matName.includes('cartilage') || matName.includes('bone')) {
+                    mat.color.setHex(0xcbd5e1);
+                    mat.roughness = 0.55;
+                  } else if (matName.includes('cerebellum')) {
+                    mat.color.setHex(0xb8766a);
+                    mat.roughness = 0.52;
+                  }
                 }
               }
               mat.needsUpdate = true;
@@ -227,6 +323,23 @@ export const Medical3DViewer: React.FC = () => {
 
         loadedModel = root;
         scene.add(root);
+
+        // Ground pedestal flush underneath the lowest visible anatomical point
+        root.updateMatrixWorld(true);
+        const finalBox = new THREE.Box3();
+        root.traverse((child) => {
+          if ((child as THREE.Mesh).isMesh && child.visible) {
+            finalBox.expandByObject(child);
+          }
+        });
+        const pedestalWidth = Math.max(
+          0.95,
+          Math.min(1.35, Math.max(finalBox.max.x - finalBox.min.x, finalBox.max.z - finalBox.min.z) * 0.65)
+        );
+        pedestalGroup.scale.set(pedestalWidth / 1.12, 1, pedestalWidth / 1.12);
+        pedestalGroup.position.set(0, finalBox.min.y - 0.045, 0);
+        pedestalGroup.visible = true;
+
         setIsLoadingModel(false);
         setLoadProgress(100);
       },
@@ -283,8 +396,12 @@ export const Medical3DViewer: React.FC = () => {
           }
         });
       }
-      ringGeo.dispose();
-      ringMat.dispose();
+      baseDiscGeo.dispose();
+      baseDiscMat.dispose();
+      outerRingGeo.dispose();
+      outerRingMat.dispose();
+      innerRingGeo.dispose();
+      innerRingMat.dispose();
       envTexture.dispose();
       pmremGenerator.dispose();
       renderer.dispose();
@@ -292,15 +409,15 @@ export const Medical3DViewer: React.FC = () => {
   }, [activeSpecimen]);
 
   return (
-    <div className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
+    <div className="bg-white border border-slate-300/80 rounded-2xl shadow-md overflow-hidden">
       {/* Top Bar */}
-      <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between gap-2 bg-slate-50/70">
+      <div className="px-4 py-3 border-b border-slate-200 flex items-center justify-between gap-2 bg-slate-50">
         <div className="flex items-center gap-2 min-w-0">
           <RotateCw className="w-4 h-4 text-teal-700 animate-[spin_10s_linear_infinite] flex-shrink-0" />
-          <span className="text-xs font-semibold text-slate-800 truncate">
+          <span className="text-xs font-semibold text-slate-900 truncate">
             Real 3D Anatomical Viewer
           </span>
-          <span className="hidden sm:inline-block text-[10px] font-medium px-2 py-0.5 rounded-md bg-teal-50 text-teal-800 border border-teal-200 flex-shrink-0">
+          <span className="hidden sm:inline-block text-[10px] font-semibold px-2 py-0.5 rounded-md bg-teal-50 text-teal-800 border border-teal-200 flex-shrink-0">
             {currentSpec.badge}
           </span>
         </div>
@@ -312,7 +429,7 @@ export const Medical3DViewer: React.FC = () => {
           <button
             type="button"
             onClick={handleResetView}
-            className="px-2 py-1 rounded-md bg-white hover:bg-slate-100 border border-slate-200 text-[11px] font-medium text-slate-700 flex items-center gap-1 transition-colors"
+            className="px-2 py-1 rounded-md bg-white hover:bg-slate-100 border border-slate-300 text-[11px] font-medium text-slate-700 flex items-center gap-1 transition-colors"
             title="Reset 3D camera"
           >
             <Maximize2 className="w-3 h-3 text-teal-700" />
@@ -321,23 +438,28 @@ export const Medical3DViewer: React.FC = () => {
         </div>
       </div>
 
-      {/* 3D Canvas Stage */}
-      <div className="relative h-[340px] sm:h-[380px] w-full bg-[radial-gradient(circle_at_50%_40%,#ffffff_0%,#eef2f6_100%)]">
+      {/* High-Contrast Dark PACS Studio Viewport for Crisp Anatomical Rendering */}
+      <div className="relative h-[340px] sm:h-[380px] w-full bg-[radial-gradient(ellipse_at_50%_38%,#1e293b_0%,#0b1120_100%)]">
         <div
           ref={mountRef}
           className="w-full h-full cursor-grab active:cursor-grabbing"
         />
 
+        {/* Subtle Viewport Spec Stamp */}
+        <div className="absolute bottom-3 left-3 pointer-events-none px-2.5 py-1 rounded-md bg-slate-950/65 border border-slate-700/70 text-[10px] font-mono text-teal-300">
+          SPECIMEN: {currentSpec.label.toUpperCase()} • CALIBRATED TURNTABLE
+        </div>
+
         {/* Loading Overlay */}
         {isLoadingModel && (
-          <div className="absolute inset-0 bg-white/80 backdrop-blur-xs flex flex-col items-center justify-center p-6 text-center pointer-events-none">
-            <Loader2 className="w-7 h-7 text-teal-700 animate-spin mb-2.5" />
-            <p className="text-xs font-semibold text-slate-800">
+          <div className="absolute inset-0 bg-slate-950/75 backdrop-blur-xs flex flex-col items-center justify-center p-6 text-center pointer-events-none">
+            <Loader2 className="w-7 h-7 text-teal-400 animate-spin mb-2.5" />
+            <p className="text-xs font-semibold text-slate-100">
               Loading 3D {currentSpec.label} Mesh... {loadProgress}%
             </p>
-            <div className="w-44 h-1.5 bg-slate-200 rounded-full overflow-hidden mt-2">
+            <div className="w-44 h-1.5 bg-slate-800 rounded-full overflow-hidden mt-2">
               <div
-                className="h-full bg-teal-700 transition-all duration-200"
+                className="h-full bg-teal-400 transition-all duration-200"
                 style={{ width: `${Math.max(8, loadProgress)}%` }}
               />
             </div>
@@ -346,7 +468,7 @@ export const Medical3DViewer: React.FC = () => {
 
         {loadError && (
           <div className="absolute inset-0 flex items-center justify-center p-4 text-center">
-            <span className="text-xs text-rose-700 bg-rose-50 border border-rose-200 px-3 py-2 rounded-lg">
+            <span className="text-xs text-rose-200 bg-rose-950/80 border border-rose-500/40 px-3 py-2 rounded-lg">
               {loadError}
             </span>
           </div>
@@ -354,7 +476,7 @@ export const Medical3DViewer: React.FC = () => {
       </div>
 
       {/* Specimen Selector Tabs */}
-      <div className="p-3 bg-white border-t border-slate-100 grid grid-cols-3 gap-2">
+      <div className="p-3 bg-slate-50 border-t border-slate-200 grid grid-cols-3 gap-2">
         {SPECIMENS.map((spec) => {
           const isActive = spec.id === activeSpecimen;
           return (
@@ -364,12 +486,16 @@ export const Medical3DViewer: React.FC = () => {
               onClick={() => setActiveSpecimen(spec.id)}
               className={`px-3 py-2 rounded-xl text-left border transition-all min-w-0 ${
                 isActive
-                  ? 'bg-teal-50 border-teal-600/40 text-teal-900 shadow-2xs'
-                  : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
+                  ? 'bg-teal-700 border-teal-800 text-white shadow-sm'
+                  : 'bg-white border-slate-200 text-slate-700 hover:border-teal-400 hover:bg-teal-50/40'
               }`}
             >
               <span className="block text-xs font-semibold truncate">{spec.label}</span>
-              <span className="block text-[10px] text-slate-500 mt-0.5 truncate">
+              <span
+                className={`block text-[10px] mt-0.5 truncate ${
+                  isActive ? 'text-teal-100' : 'text-slate-500'
+                }`}
+              >
                 {spec.subtitle}
               </span>
             </button>
