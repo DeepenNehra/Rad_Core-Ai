@@ -510,6 +510,71 @@ CDS_KNOWLEDGE_BASE: Dict[str, Dict[str, Any]] = {
             "EASL Clinical Practice Guidelines on the Prevention, Diagnosis and Treatment of Gallstones",
         ],
     },
+    # ------------------ Orthopedic / Bone X-Ray Pathologies ------------------
+    "Bone Fracture": {
+        "differentials": [
+            {
+                "diagnosis": "Acute Cortical / Displaced Bone Fracture",
+                "probability": 0.78,
+                "evidence": "Focal cortical step-off disruption and radiolucent fracture line across osseous shaft.",
+            },
+            {
+                "diagnosis": "Hairline / Non-Displaced Stress Fracture",
+                "probability": 0.14,
+                "evidence": "Subtle trabecular disruption with focal periosteal reaction or soft-tissue swelling.",
+            },
+            {
+                "diagnosis": "Pathologic Fracture / Osteolytic Lesion",
+                "probability": 0.08,
+                "evidence": "Evaluate underlying bone mineralization if mechanism of trauma was minimal.",
+            },
+        ],
+        "urgency_stratification": "URGENT — Immobilize affected limb/segment immediately and evaluate distal neurovascular status (pulse, capillary refill, sensation).",
+        "suggested_confirmatory_tests": [
+            "Orthogonal 2-view radiographs (AP + Lateral) including joints above and below the fracture",
+            "Neurovascular & compartment syndrome physical exam (5 P's: Pain, Pallor, Paresthesia, Pulselessness, Paralysis)",
+            "Non-contrast CT scan if intra-articular involvement or complex comminution is suspected",
+            "Serum Calcium, Phosphate, Vitamin D (25-OH), and Alkaline Phosphatase if low-energy trauma",
+        ],
+        "treatment_considerations_draft": [
+            "Immediate splinting / immobilization in anatomical neutral alignment + limb elevation",
+            "Multimodal analgesia (Paracetamol + short-course NSAID only after orthopedic clearance; avoid prolonged high-dose NSAIDs if non-union risk)",
+            "Orthopedic Surgery consultation to decide closed reduction & casting vs. surgical ORIF (Open Reduction Internal Fixation)",
+            "If open fracture: Stat IV Cefazolin + Tetanus toxoid booster verification",
+        ],
+        "guidelines_referenced": [
+            "AO / OTA Fracture and Dislocation Classification Compendium",
+            "American Academy of Orthopaedic Surgeons (AAOS) Clinical Practice Guidelines",
+            "Ottawa Clinical Decision Rules for Extremity Radiography",
+        ],
+    },
+    "Joint Dislocation": {
+        "differentials": [
+            {
+                "diagnosis": "Acute Traumatic Joint Dislocation / Subluxation",
+                "probability": 0.84,
+                "evidence": "Loss of congruity between articular bone surfaces.",
+            },
+            {
+                "diagnosis": "Fracture-Dislocation (Associated Avulsion Fragment)",
+                "probability": 0.16,
+                "evidence": "Evaluate articular rim for marginal osteochondral avulsion fracture.",
+            },
+        ],
+        "urgency_stratification": "URGENT — Prompt closed reduction after neurovascular assessment to prevent avascular necrosis or nerve traction injury.",
+        "suggested_confirmatory_tests": [
+            "Pre- and post-reduction orthogonal radiographs",
+            "MRI if persistent instability or ligament/labral tear suspected",
+        ],
+        "treatment_considerations_draft": [
+            "Procedural sedation & gentle closed reduction by orthopedic/emergency clinician",
+            "Post-reduction immobilization (sling/splint) and repeat neurovascular check",
+        ],
+        "guidelines_referenced": [
+            "AAOS Acute Joint Dislocation Management Guidelines",
+        ],
+    },
+
     "Acute Cholecystitis": {
         "differentials": [
             {
@@ -989,6 +1054,103 @@ class CDSEngine:
                     "actions": [
                         "Execute CT-guided core biopsy if PET positive or >8mm solid nodule.",
                         "Otherwise, follow Fleischner protocol for 6 or 12-month low-dose CT follow-up."
+                    ]
+                }
+            ]
+
+        elif "fracture" in top_label or "dislocation" in top_label or "osteoarthritis" in top_label:
+            prescriptions = [
+                {
+                    "medication_name": "Paracetamol (Acetaminophen)",
+                    "dosage": "650 mg",
+                    "frequency": "Every 6 - 8 hours as needed for acute fracture pain",
+                    "duration": "5 - 7 days (Max 3000 mg / 24h)",
+                    "route": "Oral tablet",
+                    "instructions": "First-line analgesia that does not impair early osteoblastic bone callus healing.",
+                    "precaution": "Do not exceed daily hepatic limit; avoid alcohol."
+                },
+                {
+                    "medication_name": "Calcium Carbonate + Vitamin D3 (Cholecalciferol)",
+                    "dosage": "500 mg Calcium / 1000 IU Vit D3",
+                    "frequency": "Once or twice daily after meals",
+                    "duration": "6 - 12 weeks during bone union",
+                    "route": "Oral tablet",
+                    "instructions": "Supports bone mineralization and fracture callus consolidation.",
+                    "precaution": "Monitor if history of nephrolithiasis or hypercalcemia."
+                },
+                {
+                    "medication_name": "Trypsin-Chymotrypsin / Serratiopeptidase (Optional Anti-Edema)",
+                    "dosage": "10 mg",
+                    "frequency": "Twice daily 30 minutes before meals",
+                    "duration": "5 days",
+                    "route": "Oral tablet",
+                    "instructions": "Reduces post-traumatic soft-tissue edema around fracture site.",
+                    "precaution": "Caution in bleeding disorders or anticoagulant therapy."
+                },
+                {
+                    "medication_name": "Pantoprazole",
+                    "dosage": "40 mg",
+                    "frequency": "Once daily before breakfast (if prescribed short-course NSAIDs)",
+                    "duration": "7 days",
+                    "route": "Oral tablet",
+                    "instructions": "Gastric mucosal protection during analgesic therapy.",
+                    "precaution": "Take 30 minutes prior to morning meal."
+                }
+            ]
+            things_to_avoid = [
+                "Weight-Bearing & Forceful Movement: Do not put weight, lift, or twist the injured bone/joint until orthopedic clearance.",
+                "Tight Non-Medical Wrapping / Oil Massage: Traditional tight bandages or forceful manipulation can cause displacement or compartment syndrome.",
+                "Smoking & Alcohol: Nicotine constricts bone micro-vessels and significantly delays bone union / increases non-union risk.",
+                "Wet or Damaged Cast/Splint: Keep plaster/fiberglass dry; never insert sharp objects inside a cast to scratch.",
+                "Long-Term Unsupervised NSAIDs: High-dose prolonged NSAIDs may slow osteoblast bone healing—consult your orthopedist."
+            ]
+            lifestyle_suggestions = [
+                "Strict Limb Elevation & Ice (First 48h): Elevate injured extremity above heart level to reduce throbbing swelling; apply wrapped ice packs 15 mins every 3 hours.",
+                "High-Protein & Calcium-Rich Diet: Include milk, yogurt, paneer, eggs, leafy greens, almonds, and vitamin C (citrus) for collagen matrix repair.",
+                "Gentle Finger/Toe Wiggling: Keep un-immobilized distal digits moving gently to maintain venous circulation."
+            ]
+            red_flags = [
+                "Pain out of proportion to injury or escalating despite rest/elevation (Compartment Syndrome warning).",
+                "Numbness, tingling ('pins and needles'), pale/bluish discoloration, or coldness in fingers or toes distal to the injury.",
+                "Inability to wiggle fingers or toes, or foul smell / fever / pus under a cast."
+            ]
+            sequential_plan = [
+                {
+                    "step_number": 1,
+                    "phase": "Immediate Immobilization & Neurovascular Check",
+                    "timeframe": "Hours 0 — 24",
+                    "actions": [
+                        "Immobilize the injured region with a temporary splint/sling and keep elevated above heart level.",
+                        "Obtain orthogonal 2-view X-rays (AP + Lateral) and confirm intact distal pulse and sensation.",
+                        "Consult Orthopedic Surgeon to determine casting vs. reduction/surgical fixation (ORIF)."
+                    ]
+                },
+                {
+                    "step_number": 2,
+                    "phase": "Definitive Stabilization & Swelling Control",
+                    "timeframe": "Days 2 — 7",
+                    "actions": [
+                        "Apply definitive cast/brace once acute soft-tissue swelling subsides (or complete surgical fixation).",
+                        "Monitor daily for cast tightness, skin pressure, or distal numbness.",
+                        "Follow analgesia and Calcium/Vitamin D3 supplementation schedule."
+                    ]
+                },
+                {
+                    "step_number": 3,
+                    "phase": "Bone Callus Formation & Alignment Verification",
+                    "timeframe": "Weeks 2 — 6",
+                    "actions": [
+                        "Repeat check X-rays at Week 2 and Week 6 to verify maintained alignment and bridging bone callus.",
+                        "Continue avoiding impact or unapproved weight-bearing until union is visible."
+                    ]
+                },
+                {
+                    "step_number": 4,
+                    "phase": "Cast Removal & Structured Physiotherapy",
+                    "timeframe": "Weeks 6 — 12",
+                    "actions": [
+                        "Gradual weight-bearing and supervised physiotherapy to restore joint range of motion and muscle strength.",
+                        "Return to full sports/heavy labor only after orthopedic confirmation of solid cortical union."
                     ]
                 }
             ]

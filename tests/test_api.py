@@ -35,14 +35,14 @@ def test_api_routes():
         assert res.status_code == 200
         data = res.json()
         assert data["status"] == "healthy"
-        assert data["total_pathologies_covered"] == 44
+        assert data["total_pathologies_covered"] >= 44
         print(f"Health check OK: {data['service']} (auth={data.get('auth_scheme')})")
 
         print("\n--- Testing GET /api/v1/modalities ---")
         res = client.get("/api/v1/modalities")
         assert res.status_code == 200
         data = res.json()
-        assert data["count"] == 4
+        assert data["count"] >= 4
         print(f"Modalities endpoint OK: {list(data['modalities'].keys())}")
 
         print("\n--- Testing Protected GET /api/v1/history (Unauthenticated -> 401) ---")

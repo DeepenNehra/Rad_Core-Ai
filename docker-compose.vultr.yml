@@ -1,0 +1,58 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: medivista-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: medivista
+      POSTGRES_USER: medivista_user
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-medivista_strong_pass_2026}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U medivista_user -d medivista"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.ml
+    container_name: medivista-backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      ENV: production
+      PORT: 8000
+      ENABLE_REAL_ML: "true"
+      DATABASE_URL: postgresql://medivista_user:${POSTGRES_PASSWORD:-medivista_strong_pass_2026}@postgres:5432/medivista
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-medivista-vultr-persistent-secret-2026-change-me}
+      ACCESS_TOKEN_EXPIRE_MINUTES: "43200"
+      CORS_ORIGINS: "https://rad-core-ai.vercel.app,http://localhost:3000,http://localhost:5173"
+    volumes:
+      - hf_cache:/app/.cache/huggingface
+    ports:
+      - "8000:8000"
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: medivista-caddy
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  pgdata:
+  hf_cache:
+  caddy_data:
+  caddy_config:

@@ -152,10 +152,14 @@ def run_full_analysis(
     # --------------------------------------------------------------------------
     # Step 5: Structured Radiology Report Generation
     # --------------------------------------------------------------------------
+    resolved_modality = modality
+    if any(str(f.get("id", "")).startswith("FINDING-ORTHO") for f in passed_findings):
+        resolved_modality = "X-Ray (Bone / Fracture)"
+
     report = _report_generator.generate(
         findings=passed_findings,
         ruled_out=ruled_out,
-        modality=modality,
+        modality=resolved_modality,
         patient_info=resolved_patient_info,
         metadata=metadata,
     )
@@ -175,7 +179,7 @@ def run_full_analysis(
     # --------------------------------------------------------------------------
     cds = _cds_engine.generate(
         findings=passed_findings,
-        modality=modality,
+        modality=resolved_modality,
         patient_info=resolved_patient_info,
     )
 
@@ -194,7 +198,7 @@ def run_full_analysis(
     # --------------------------------------------------------------------------
     patient_guidance = _cds_engine.generate_patient_guidance(
         findings=passed_findings,
-        modality=modality,
+        modality=resolved_modality,
         patient_info=resolved_patient_info,
     )
 
@@ -228,7 +232,7 @@ def run_full_analysis(
     # Build master structured response
     return {
         "study_id": study_id,
-        "modality": modality,
+        "modality": resolved_modality,
         "patient_info": resolved_patient_info,
         "findings": passed_findings,
         "ruled_out_negatives": ruled_out,

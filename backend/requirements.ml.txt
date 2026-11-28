@@ -1,0 +1,24 @@
+# Full Deep Learning Cloud Deployment (For Vultr 4GB/8GB VM)
+fastapi>=0.110.0
+uvicorn[standard]>=0.28.0
+pydantic>=2.6.0
+python-multipart>=0.0.9
+
+# Authentication & Security
+PyJWT>=2.8.0
+bcrypt>=4.0.1
+
+# Imaging & Math
+pillow>=10.0.0
+numpy>=1.24.0
+pydicom>=2.4.0
+
+# Microsoft BiomedCLIP & BioViL-T Vision-Language Stack
+transformers>=4.40.0
+open_clip_torch>=2.24.0
+timm>=0.9.0
+huggingface_hub>=0.23.0
+
+# Database (PostgreSQL + SQLite)
+sqlalchemy>=2.0.0
+psycopg2-binary>=2.9.9

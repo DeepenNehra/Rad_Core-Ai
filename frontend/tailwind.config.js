@@ -3,17 +3,23 @@ export default {
   content: ["./index.html", "./src/**/*.{js,ts,jsx,tsx}"],
   theme: {
     extend: {
+      fontFamily: {
+        sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'sans-serif'],
+        display: ['Plus Jakarta Sans', 'Inter', 'sans-serif'],
+        mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+      },
       colors: {
-        medical: {
-          dark: '#0a0e1a',
-          panel: '#0f1629',
-          border: '#1e2d4a',
-          accent: '#00d4ff',
-          critical: '#ff4444',
-          warning: '#ffaa00',
-          success: '#00cc88',
-          text: '#c8d8f0',
-          muted: '#6b7fa3',
+        clinical: {
+          bg: '#f5f7fa',
+          card: '#ffffff',
+          subtle: '#f8fafc',
+          border: '#e2e8f0',
+          ink: '#0f172a',
+          body: '#334155',
+          muted: '#64748b',
+          teal: '#0f766e',
+          tealHover: '#115e59',
+          blue: '#0369a1',
         }
       }
     }

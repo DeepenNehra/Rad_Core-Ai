@@ -1,0 +1,4 @@
+# Replace {$DOMAIN} with your domain or <VULTR_IP>.sslip.io for automatic HTTPS!
+{$DOMAIN:localhost} {
+    reverse_proxy backend:8000
+}

@@ -28,14 +28,24 @@ interface PresetCase {
 
 const CLINICAL_PRESETS: PresetCase[] = [
   {
-    label: 'Pneumonia (X-Ray)',
-    modality: 'X-Ray',
+    label: 'Pneumonia (Chest X-Ray)',
+    modality: 'X-Ray (Chest)',
     patientId: 'PT-2026-8914',
     age: '58',
     gender: 'Female',
     symptoms:
       'High-grade fever (38.9°C) with chills x 4 days, persistent productive cough, right-sided pleuritic chest pain.',
     history: 'Type 2 Diabetes Mellitus, non-smoker, no prior thoracic surgery.',
+  },
+  {
+    label: 'Bone Fracture (Any X-Ray)',
+    modality: 'X-Ray (Bone / Fracture)',
+    patientId: 'PT-2026-4510',
+    age: '34',
+    gender: 'Male',
+    symptoms:
+      'Acute trauma after fall on outstretched limb; focal swelling, tenderness, and inability to bear weight or move joint.',
+    history: 'No prior orthopedic implants or bone disease; tetanus up to date.',
   },
   {
     label: 'Brain Lesion (MRI)',
@@ -159,29 +169,31 @@ export const UploadPanel: React.FC<UploadPanelProps> = ({
   };
 
   return (
-    <div className="bg-medical-panel/95 rounded-2xl border border-medical-border p-6 shadow-2xl">
-      <div className="flex items-center justify-between pb-4 border-b border-medical-border mb-4">
+    <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+      <div className="flex items-center justify-between pb-4 border-b border-slate-100 mb-4">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-cyan-500/15 border border-cyan-500/30 flex items-center justify-center text-cyan-400">
+          <div className="w-8 h-8 rounded-lg bg-teal-50 border border-teal-200 flex items-center justify-center text-teal-700">
             <Scan className="w-4 h-4" />
           </div>
           <div>
-            <h2 className="text-sm font-bold text-white">Study Ingestion &amp; Acquisition</h2>
-            <p className="text-[11px] text-medical-muted">
+            <h2 className="text-sm font-display font-bold text-slate-900">
+              Study Ingestion &amp; Acquisition
+            </h2>
+            <p className="text-[11px] text-slate-500">
               DICOM (.dcm) or PNG / JPG with patient context
             </p>
           </div>
         </div>
-        <span className="text-[10px] px-2.5 py-1 rounded-full bg-medical-dark border border-medical-border text-cyan-400 font-mono">
+        <span className="text-[10px] px-2.5 py-1 rounded-full bg-slate-100 border border-slate-200 text-slate-600 font-mono font-semibold">
           Stage 1 / 8
         </span>
       </div>
 
-      {/* 1-Click Clinical Demo Presets */}
+      {/* Quick-Fill Clinical Presets */}
       <div className="mb-4">
-        <div className="flex items-center gap-1.5 text-[11px] text-medical-muted mb-1.5">
-          <Sparkles className="w-3 h-3 text-cyan-400" />
-          <span>Quick-Fill Patient Context Presets:</span>
+        <div className="flex items-center gap-1.5 text-[11px] text-slate-500 mb-1.5">
+          <Sparkles className="w-3 h-3 text-teal-700" />
+          <span>Quick-Fill Patient Presets:</span>
         </div>
         <div className="flex flex-wrap gap-1.5">
           {CLINICAL_PRESETS.map((preset) => (
@@ -191,8 +203,8 @@ export const UploadPanel: React.FC<UploadPanelProps> = ({
               onClick={() => applyPreset(preset)}
               className={`px-2.5 py-1 rounded-lg text-[11px] font-medium border transition-all ${
                 modality === preset.modality && patientId === preset.patientId
-                  ? 'bg-cyan-500/20 border-cyan-400/50 text-cyan-200'
-                  : 'bg-medical-dark border-medical-border text-medical-muted hover:text-white hover:border-cyan-500/30'
+                  ? 'bg-teal-50 border-teal-400 text-teal-900 font-semibold'
+                  : 'bg-slate-50 border-slate-200 text-slate-600 hover:text-slate-900 hover:border-slate-300'
               }`}
             >
               {preset.label}
@@ -202,7 +214,7 @@ export const UploadPanel: React.FC<UploadPanelProps> = ({
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-4">
-        {/* Drag & Drop Zone */}
+        {/* Drop Zone */}
         <div
           onDragOver={handleDragOver}
           onDragLeave={handleDragLeave}
@@ -210,10 +222,10 @@ export const UploadPanel: React.FC<UploadPanelProps> = ({
           onClick={() => fileInputRef.current?.click()}
           className={`relative border-2 border-dashed rounded-xl p-5 text-center cursor-pointer transition-all ${
             isDragOver
-              ? 'border-cyan-400 bg-cyan-950/25'
+              ? 'border-teal-600 bg-teal-50/50'
               : file
-              ? 'border-emerald-500/50 bg-emerald-950/10'
-              : 'border-medical-border hover:border-cyan-500/50 bg-medical-dark/60'
+              ? 'border-emerald-400 bg-emerald-50/40'
+              : 'border-slate-300 hover:border-teal-500 bg-slate-50/70'
           }`}
         >
           <input
@@ -231,16 +243,16 @@ export const UploadPanel: React.FC<UploadPanelProps> = ({
                   <img
                     src={previewUrl}
                     alt="Scan preview"
-                    className="w-14 h-14 rounded-lg object-cover border border-emerald-500/40 bg-black flex-shrink-0"
+                    className="w-14 h-14 rounded-lg object-cover border border-slate-300 bg-black flex-shrink-0"
                   />
                 ) : (
-                  <div className="w-12 h-12 rounded-lg bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 flex-shrink-0">
+                  <div className="w-12 h-12 rounded-lg bg-emerald-100 border border-emerald-300 flex items-center justify-center text-emerald-700 flex-shrink-0">
                     <FileCheck2 className="w-6 h-6" />
                   </div>
                 )}
                 <div className="min-w-0">
-                  <p className="text-xs font-semibold text-emerald-300 truncate">{file.name}</p>
-                  <p className="text-[11px] text-medical-muted tabular-nums">
+                  <p className="text-xs font-semibold text-emerald-900 truncate">{file.name}</p>
+                  <p className="text-[11px] text-slate-500 tabular-nums">
                     {(file.size / 1024).toFixed(1)} KB • Ready for Inference
                   </p>
                 </div>
@@ -251,7 +263,7 @@ export const UploadPanel: React.FC<UploadPanelProps> = ({
                   e.stopPropagation();
                   setFile(null);
                 }}
-                className="p-1.5 rounded-lg text-medical-muted hover:text-rose-300 hover:bg-rose-500/10"
+                className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50"
                 title="Remove file"
               >
                 <X className="w-4 h-4" />
@@ -259,39 +271,41 @@ export const UploadPanel: React.FC<UploadPanelProps> = ({
             </div>
           ) : (
             <div className="flex flex-col items-center py-2">
-              <div className="w-11 h-11 rounded-full bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center text-cyan-400 mb-2.5">
+              <div className="w-11 h-11 rounded-full bg-teal-50 border border-teal-200 flex items-center justify-center text-teal-700 mb-2.5">
                 <UploadCloud className="w-5 h-5" />
               </div>
-              <p className="text-sm font-medium text-medical-text">
-                Drop medical scan here or <span className="text-cyan-400 underline">browse</span>
+              <p className="text-sm font-medium text-slate-800">
+                Drop medical scan here or <span className="text-teal-700 underline">browse</span>
               </p>
-              <p className="text-[11px] text-medical-muted mt-1">
+              <p className="text-[11px] text-slate-500 mt-1">
                 Supports DICOM (.dcm), PNG, JPG, JPEG
               </p>
             </div>
           )}
         </div>
 
-        {/* Modality & Demographics Grid */}
+        {/* Modality & Demographics */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
           <div>
-            <label className="block text-[11px] font-medium text-medical-text mb-1">
+            <label className="block text-[11px] font-medium text-slate-700 mb-1">
               Imaging Modality
             </label>
             <select
               value={modality}
               onChange={(e) => handleModalitySelect(e.target.value)}
-              className="w-full bg-medical-dark border border-medical-border rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-400"
+              className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-600"
             >
-              <option value="X-Ray">X-Ray (Chest) — BioViL-T</option>
-              <option value="CT">CT Scan (Axial) — BiomedCLIP</option>
+              <option value="X-Ray">X-Ray (Auto: Chest &amp; Bone)</option>
+              <option value="X-Ray (Chest)">X-Ray (Chest) — BioViL-T</option>
+              <option value="X-Ray (Bone / Fracture)">X-Ray (Bone / Fracture — Any Body Part)</option>
+              <option value="CT">CT Scan — BiomedCLIP</option>
               <option value="MRI">MRI Scan — BiomedCLIP</option>
               <option value="Ultrasound">Ultrasound — BiomedCLIP</option>
             </select>
           </div>
 
           <div>
-            <label className="block text-[11px] font-medium text-medical-text mb-1">
+            <label className="block text-[11px] font-medium text-slate-700 mb-1">
               Patient ID (Anonymized)
             </label>
             <input
@@ -299,12 +313,12 @@ export const UploadPanel: React.FC<UploadPanelProps> = ({
               value={patientId}
               onChange={(e) => setPatientId(e.target.value)}
               placeholder="PT-2026-001"
-              className="w-full bg-medical-dark border border-medical-border rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-400 font-mono"
+              className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-600 font-mono"
             />
           </div>
 
           <div>
-            <label className="block text-[11px] font-medium text-medical-text mb-1">
+            <label className="block text-[11px] font-medium text-slate-700 mb-1">
               Age (Years)
             </label>
             <input
@@ -313,18 +327,18 @@ export const UploadPanel: React.FC<UploadPanelProps> = ({
               max="125"
               value={age}
               onChange={(e) => setAge(e.target.value)}
-              className="w-full bg-medical-dark border border-medical-border rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-400 tabular-nums"
+              className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-600 tabular-nums"
             />
           </div>
 
           <div>
-            <label className="block text-[11px] font-medium text-medical-text mb-1">
+            <label className="block text-[11px] font-medium text-slate-700 mb-1">
               Biological Sex
             </label>
             <select
               value={gender}
               onChange={(e) => setGender(e.target.value)}
-              className="w-full bg-medical-dark border border-medical-border rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-400"
+              className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-600"
             >
               <option value="Male">Male</option>
               <option value="Female">Female</option>
@@ -334,47 +348,44 @@ export const UploadPanel: React.FC<UploadPanelProps> = ({
           </div>
         </div>
 
-        {/* Symptoms */}
         <div>
-          <label className="block text-[11px] font-medium text-medical-text mb-1">
+          <label className="block text-[11px] font-medium text-slate-700 mb-1">
             Presenting Clinical Symptoms
           </label>
           <textarea
             rows={2}
             value={symptoms}
             onChange={(e) => setSymptoms(e.target.value)}
-            className="w-full bg-medical-dark border border-medical-border rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-400"
+            className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-600"
           />
         </div>
 
-        {/* History */}
         <div>
-          <label className="block text-[11px] font-medium text-medical-text mb-1">
+          <label className="block text-[11px] font-medium text-slate-700 mb-1">
             Prior Clinical History &amp; Risk Factors
           </label>
           <textarea
             rows={2}
             value={clinicalHistory}
             onChange={(e) => setClinicalHistory(e.target.value)}
-            className="w-full bg-medical-dark border border-medical-border rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-400"
+            className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-600"
           />
         </div>
 
-        {/* Submit */}
         <button
           type="submit"
           disabled={isLoading || !file}
           className={`w-full py-3 px-4 rounded-xl font-semibold text-sm flex items-center justify-center gap-2 transition-all ${
             isLoading
-              ? 'bg-cyan-900/40 text-cyan-300/70 cursor-not-allowed border border-cyan-700/30'
+              ? 'bg-teal-100 text-teal-800 cursor-not-allowed border border-teal-200'
               : !file
-              ? 'bg-medical-dark text-medical-muted border border-medical-border cursor-not-allowed'
-              : 'bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white shadow-lg shadow-cyan-600/25 active:scale-[0.99]'
+              ? 'bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed'
+              : 'bg-teal-700 hover:bg-teal-800 text-white shadow-sm active:scale-[0.99]'
           }`}
         >
           {isLoading ? (
             <>
-              <Loader2 className="w-4 h-4 animate-spin text-cyan-400" />
+              <Loader2 className="w-4 h-4 animate-spin text-teal-700" />
               <span>Executing 8-Stage Evidence Chain...</span>
             </>
           ) : (

@@ -25,32 +25,33 @@ export const ReportPanel: React.FC<ReportPanelProps> = ({
 
   const urgencyBadge =
     {
-      URGENT: 'bg-rose-500/20 text-rose-300 border-rose-500/40',
-      INTERMEDIATE: 'bg-amber-500/20 text-amber-300 border-amber-500/40',
-      ROUTINE: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40',
-    }[report.urgency_level] || 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40';
+      URGENT: 'bg-rose-50 text-rose-800 border-rose-200',
+      INTERMEDIATE: 'bg-amber-50 text-amber-800 border-amber-200',
+      ROUTINE: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+    }[report.urgency_level] || 'bg-teal-50 text-teal-800 border-teal-200';
 
   return (
-    <div className="bg-medical-panel/95 rounded-2xl border border-medical-border p-5 shadow-2xl flex flex-col h-full">
+    <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col h-full">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-medical-border mb-4 gap-2">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-slate-100 mb-4 gap-2">
         <div className="flex items-center space-x-2">
-          <FileText className="w-4 h-4 text-cyan-400" />
-          <span className="text-sm font-bold text-white">Structured Radiology Report</span>
+          <FileText className="w-4 h-4 text-teal-700" />
+          <span className="text-sm font-display font-bold text-slate-900">
+            Structured Radiology Report
+          </span>
           <span className={`text-[11px] px-2.5 py-0.5 rounded-full border font-semibold ${urgencyBadge}`}>
             {report.urgency_level}
           </span>
         </div>
 
-        {/* Action Buttons */}
         <div className="flex items-center space-x-1.5 text-xs">
           <button
             onClick={handleCopyReport}
-            className="flex items-center space-x-1 px-2.5 py-1.5 rounded-lg bg-medical-dark hover:bg-medical-border border border-medical-border text-medical-text transition-colors"
+            className="flex items-center space-x-1 px-2.5 py-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-700 transition-colors"
             title="Copy to Clipboard"
           >
             {copied ? (
-              <Check className="w-3.5 h-3.5 text-emerald-400" />
+              <Check className="w-3.5 h-3.5 text-emerald-600" />
             ) : (
               <Copy className="w-3.5 h-3.5" />
             )}
@@ -61,7 +62,7 @@ export const ReportPanel: React.FC<ReportPanelProps> = ({
             <>
               <button
                 onClick={() => downloadReportText(fullAnalysis, signedOffBy)}
-                className="flex items-center space-x-1 px-2.5 py-1.5 rounded-lg bg-medical-dark hover:bg-medical-border border border-medical-border text-medical-text transition-colors"
+                className="flex items-center space-x-1 px-2.5 py-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-700 transition-colors"
                 title="Download text report"
               >
                 <Download className="w-3.5 h-3.5" />
@@ -70,7 +71,7 @@ export const ReportPanel: React.FC<ReportPanelProps> = ({
 
               <button
                 onClick={() => printClinicalReport(fullAnalysis, signedOffBy)}
-                className="flex items-center space-x-1 px-3 py-1.5 rounded-lg bg-cyan-600/30 hover:bg-cyan-600/50 border border-cyan-500/40 text-cyan-200 font-semibold transition-colors shadow-sm"
+                className="flex items-center space-x-1 px-3 py-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white font-semibold transition-colors shadow-2xs"
                 title="Print or Save as PDF"
               >
                 <Printer className="w-3.5 h-3.5" />
@@ -81,49 +82,49 @@ export const ReportPanel: React.FC<ReportPanelProps> = ({
         </div>
       </div>
 
-      {/* Report Body */}
+      {/* Body */}
       <div className="space-y-4 overflow-y-auto max-h-[460px] pr-1 font-sans text-xs">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 bg-medical-dark/70 p-3 rounded-xl border border-medical-border/60">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 bg-slate-50 p-3 rounded-xl border border-slate-200">
           <div>
-            <span className="text-[10px] uppercase font-bold text-medical-muted block">Examination</span>
-            <span className="text-white font-medium">{report.examination}</span>
+            <span className="text-[10px] uppercase font-bold text-slate-500 block">Examination</span>
+            <span className="text-slate-900 font-medium">{report.examination}</span>
           </div>
           <div>
-            <span className="text-[10px] uppercase font-bold text-medical-muted block">Technique</span>
-            <span className="text-medical-text">{report.technique}</span>
+            <span className="text-[10px] uppercase font-bold text-slate-500 block">Technique</span>
+            <span className="text-slate-700">{report.technique}</span>
           </div>
           <div>
-            <span className="text-[10px] uppercase font-bold text-medical-muted block">Comparison</span>
-            <span className="text-medical-text">{report.comparison}</span>
+            <span className="text-[10px] uppercase font-bold text-slate-500 block">Comparison</span>
+            <span className="text-slate-700">{report.comparison}</span>
           </div>
         </div>
 
         <div className="space-y-1.5">
-          <h4 className="text-[11px] font-bold uppercase tracking-wider text-cyan-400">
+          <h4 className="text-[11px] font-bold uppercase tracking-wider text-teal-800">
             Organ-by-Organ Findings
           </h4>
-          <div className="p-3.5 bg-medical-dark/90 rounded-xl border border-medical-border/80 text-medical-text leading-relaxed whitespace-pre-wrap font-mono text-[11px]">
+          <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 text-slate-800 leading-relaxed whitespace-pre-wrap font-mono text-[11px]">
             {report.findings}
           </div>
         </div>
 
         <div className="space-y-1.5">
-          <h4 className="text-[11px] font-bold uppercase tracking-wider text-amber-400">
+          <h4 className="text-[11px] font-bold uppercase tracking-wider text-amber-800">
             Diagnostic Impression
           </h4>
-          <div className="p-3.5 bg-amber-950/15 rounded-xl border border-amber-500/30 text-amber-100 leading-relaxed whitespace-pre-wrap font-medium">
+          <div className="p-3.5 bg-amber-50/70 rounded-xl border border-amber-200 text-amber-950 leading-relaxed whitespace-pre-wrap font-medium">
             {report.impression}
           </div>
         </div>
 
         {signedOffBy && (
-          <div className="p-2.5 bg-emerald-950/20 border border-emerald-500/30 rounded-xl text-[11px] text-emerald-300 font-medium">
+          <div className="p-2.5 bg-emerald-50 border border-emerald-200 rounded-xl text-[11px] text-emerald-900 font-medium">
             Digitally Verified &amp; Signed Off by: <strong>{signedOffBy}</strong>
           </div>
         )}
 
-        <div className="p-3 bg-red-950/15 border border-red-500/25 rounded-xl text-[11px] text-red-200/80 flex items-start space-x-2">
-          <AlertTriangle className="w-4 h-4 text-amber-400 flex-shrink-0 mt-0.5" />
+        <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl text-[11px] text-slate-600 flex items-start space-x-2">
+          <AlertTriangle className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
           <p className="leading-tight">{report.disclaimer}</p>
         </div>
       </div>

@@ -250,13 +250,24 @@ async def analyze_study(
 @router.get("/health", summary="System Health & Model Status")
 async def health_check() -> Dict[str, Any]:
     """Returns platform diagnostics."""
+    import importlib.util
+
     total_pathologies = sum(len(kb["pathologies"]) for kb in MODALITY_KNOWLEDGE_BASE.values())
     db_backend = "sqlite" if settings.DATABASE_URL.startswith("sqlite") else "postgresql"
+    has_real_ml = (
+        importlib.util.find_spec("open_clip") is not None
+        and importlib.util.find_spec("torch") is not None
+    )
     return {
         "status": "healthy",
         "service": "MEDIVISTA AI Copilot Backend",
         "version": getattr(settings, "VERSION", "1.1.0"),
-        "active_backbone": "Microsoft-BioViL-BiomedCLIP-Hybrid",
+        "active_backbone": (
+            "Microsoft-BiomedCLIP-Real-ZeroShot + BioViL-T"
+            if has_real_ml
+            else "Microsoft-BioViL-BiomedCLIP-Lightweight-Fallback"
+        ),
+        "real_ml_enabled": has_real_ml,
         "modalities_supported": list(MODALITY_KNOWLEDGE_BASE.keys()),
         "total_pathologies_covered": total_pathologies,
         "database_backend": db_backend,

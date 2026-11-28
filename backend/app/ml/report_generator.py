@@ -19,23 +19,35 @@ logger = logging.getLogger(__name__)
 # ---------------------------------------------------------------------------
 
 _MODALITY_SECTIONS: Dict[str, List[str]] = {
-    "X-Ray":      ["Lungs", "Pleura", "Heart & Mediastinum", "Bones & Soft Tissues"],
-    "CT":         ["Parenchyma", "Vasculature", "Mediastinum", "Abdomen"],
-    "MRI":        ["Brain Parenchyma", "Extra-Axial Spaces", "Vasculature", "Spine"],
-    "Ultrasound": ["Hepatobiliary", "Renal", "Vascular", "Soft Tissues"],
+    "X-Ray":                    ["Lungs", "Pleura", "Heart & Mediastinum", "Bones & Soft Tissues"],
+    "X-Ray (Chest)":            ["Lungs", "Pleura", "Heart & Mediastinum", "Bones & Soft Tissues"],
+    "X-Ray (Bone / Fracture)":  ["Bones & Cortical Integrity", "Joint Spaces & Articulations", "Alignment & Axis", "Soft Tissues"],
+    "CT":                       ["Parenchyma", "Vasculature", "Mediastinum", "Abdomen"],
+    "MRI":                      ["Brain Parenchyma", "Extra-Axial Spaces", "Vasculature", "Spine"],
+    "Ultrasound":               ["Hepatobiliary", "Renal", "Vascular", "Soft Tissues"],
 }
 
 _MODALITY_EXAM_DESCRIPTIONS: Dict[str, str] = {
-    "X-Ray":      "Chest radiograph, {view} projection",
-    "CT":         "Computed tomography of the {region} {with_contrast}",
-    "MRI":        "Magnetic resonance imaging of the {region} {with_contrast}",
-    "Ultrasound": "Ultrasound examination of the {region}",
+    "X-Ray":                    "Chest radiograph, {view} projection",
+    "X-Ray (Chest)":            "Chest radiograph, {view} projection",
+    "X-Ray (Bone / Fracture)":  "Orthopedic / Musculoskeletal radiograph (AP & Lateral views)",
+    "CT":                       "Computed tomography of the {region} {with_contrast}",
+    "MRI":                      "Magnetic resonance imaging of the {region} {with_contrast}",
+    "Ultrasound":               "Ultrasound examination of the {region}",
 }
 
 _MODALITY_TECHNIQUE: Dict[str, str] = {
     "X-Ray": (
         "Standard {view} chest projection performed with the patient in the "
         "{position} position. No prior comparison available unless noted."
+    ),
+    "X-Ray (Chest)": (
+        "Standard {view} chest projection performed with the patient in the "
+        "{position} position. No prior comparison available unless noted."
+    ),
+    "X-Ray (Bone / Fracture)": (
+        "Digital musculoskeletal radiograph evaluated for cortical continuity, "
+        "trabecular disruption, articular alignment, and adjacent soft-tissue swelling."
     ),
     "CT": (
         "Multi-detector CT acquired with {slice_thickness} mm slice thickness "
@@ -181,9 +193,9 @@ class ReportGenerator:
                     label = f.get("label", "Abnormality")
                     confidence = float(f.get("confidence", 0.0))
                     severity = f.get("severity", "")
-                    description = f.get("description", "")
+                    description = f.get("evidence_text") or f.get("description", "")
                     is_critical = f.get("is_critical", False)
-                    location = f.get("location", "")
+                    location = f.get("anatomical_location") or f.get("location", "")
 
                     sentence = f"  — {label}"
                     if location:
@@ -228,7 +240,7 @@ class ReportGenerator:
             confidence = float(f.get("confidence", 0.0))
             severity = f.get("severity", "")
             is_critical = f.get("is_critical", False)
-            location = f.get("location", "")
+            location = f.get("anatomical_location") or f.get("location", "")
 
             impression = f"{idx}. {label}"
             if location:
@@ -314,6 +326,11 @@ class ReportGenerator:
         "Pleura": ["pleural", "effusion", "thickening", "pneumothorax"],
         "Heart & Mediastinum": ["cardiomegaly", "mediastinum", "heart", "aorta", "hilum"],
         "Bones & Soft Tissues": ["rib", "fracture", "spine", "vertebra", "soft tissue", "bone"],
+        # Orthopedic X-Ray sections
+        "Bones & Cortical Integrity": ["fracture", "cortical", "bone", "osteolytic", "compression", "clavicle", "rib", "shaft"],
+        "Joint Spaces & Articulations": ["dislocation", "subluxation", "osteoarthritis", "joint", "articular", "narrowing"],
+        "Alignment & Axis": ["alignment", "displacement", "angulation", "dislocation"],
+        "Soft Tissues": ["soft tissue", "swelling", "effusion", "thyroid", "hernia"],
         # CT sections
         "Parenchyma": [
             "consolidation", "nodule", "mass", "ground glass", "fibrosis",

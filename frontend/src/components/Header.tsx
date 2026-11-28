@@ -10,6 +10,7 @@ import {
   LogOut,
   ShieldAlert,
   UserCheck,
+  Home,
 } from 'lucide-react';
 import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
@@ -40,96 +41,107 @@ export const Header: React.FC = () => {
   }, []);
 
   return (
-    <header className="bg-medical-panel/90 backdrop-blur-md border-b border-medical-border/80 px-4 sm:px-6 py-3 sticky top-0 z-40">
+    <header className="bg-white/95 backdrop-blur-md border-b border-slate-200 px-4 sm:px-6 py-3 sticky top-0 z-40">
       <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
         {/* Brand */}
         <Link to="/" className="flex items-center space-x-3 group">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-500/20 to-blue-600/20 border border-cyan-400/30 flex items-center justify-center text-cyan-400 group-hover:border-cyan-400 group-hover:shadow-lg group-hover:shadow-cyan-500/20 transition-all">
+          <div className="w-10 h-10 rounded-xl bg-teal-700 text-white flex items-center justify-center shadow-sm group-hover:bg-teal-800 transition-colors">
             <Stethoscope className="w-5 h-5" />
           </div>
           <div>
             <div className="flex items-center space-x-2">
-              <span className="font-bold text-lg text-white tracking-tight">
-                MEDIVISTA<span className="text-medical-accent">.AI</span>
+              <span className="font-display font-bold text-lg text-slate-900 tracking-tight">
+                MEDIVISTA<span className="text-teal-700">.AI</span>
               </span>
-              <span className="text-[10px] uppercase font-semibold px-1.5 py-0.5 rounded bg-cyan-500/10 text-cyan-300 border border-cyan-500/25">
-                v1.1 Clinical
+              <span className="text-[10px] uppercase font-semibold px-2 py-0.5 rounded-md bg-teal-50 text-teal-800 border border-teal-200">
+                Clinical Copilot
               </span>
             </div>
-            <p className="text-[11px] text-medical-muted -mt-0.5 hidden sm:block">
-              Multimodal Medical Imaging Copilot • BioViL-T &amp; BiomedCLIP
+            <p className="text-[11px] text-slate-500 -mt-0.5 hidden sm:block">
+              Multimodal Radiology &amp; Decision Support
             </p>
           </div>
         </Link>
 
         {/* Navigation */}
-        <nav className="flex items-center space-x-1.5 bg-medical-dark/80 p-1 rounded-xl border border-medical-border">
+        <nav className="flex items-center space-x-1 bg-slate-100 p-1 rounded-xl border border-slate-200">
           <Link
             to="/"
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-all ${
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all ${
               location.pathname === '/'
-                ? 'bg-gradient-to-r from-cyan-500/20 to-blue-500/20 text-white border border-cyan-500/30 shadow-sm'
-                : 'text-medical-muted hover:text-white hover:bg-medical-border/40'
+                ? 'bg-white text-slate-900 shadow-xs border border-slate-200'
+                : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            <Activity className="w-3.5 h-3.5 text-cyan-400" />
+            <Home className="w-3.5 h-3.5 text-teal-700" />
+            <span>Overview</span>
+          </Link>
+          <Link
+            to="/workstation"
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all ${
+              location.pathname === '/workstation'
+                ? 'bg-white text-slate-900 shadow-xs border border-slate-200'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <Activity className="w-3.5 h-3.5 text-teal-700" />
             <span>Workstation</span>
           </Link>
           <Link
             to="/history"
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-all ${
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all ${
               location.pathname === '/history'
-                ? 'bg-gradient-to-r from-cyan-500/20 to-blue-500/20 text-white border border-cyan-500/30 shadow-sm'
-                : 'text-medical-muted hover:text-white hover:bg-medical-border/40'
+                ? 'bg-white text-slate-900 shadow-xs border border-slate-200'
+                : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            <History className="w-3.5 h-3.5 text-cyan-400" />
+            <History className="w-3.5 h-3.5 text-teal-700" />
             <span>Case History</span>
             {isAuthenticated ? (
-              <Unlock className="w-3 h-3 text-emerald-400" />
+              <Unlock className="w-3 h-3 text-emerald-600" />
             ) : (
-              <Lock className="w-3 h-3 text-amber-400" />
+              <Lock className="w-3 h-3 text-amber-600" />
             )}
           </Link>
         </nav>
 
-        {/* Engine Status & Clinician Session */}
+        {/* Status & Account */}
         <div className="flex items-center space-x-2.5">
-          <div className="hidden lg:flex items-center space-x-2 text-xs bg-medical-dark px-3 py-1.5 rounded-full border border-medical-border">
+          <div className="hidden lg:flex items-center space-x-2 text-xs bg-slate-50 px-3 py-1.5 rounded-full border border-slate-200">
             <span
               className={`w-2 h-2 rounded-full ${
                 isHealthy === true
-                  ? 'bg-emerald-400 animate-pulse'
+                  ? 'bg-emerald-500 animate-pulse'
                   : isHealthy === false
                   ? 'bg-rose-500'
-                  : 'bg-amber-400'
+                  : 'bg-amber-500'
               }`}
             />
-            <span className="text-[11px] text-medical-muted">
+            <span className="text-[11px] font-medium text-slate-600">
               {isHealthy === true
                 ? `Engine Online (${dbType.toUpperCase()})`
                 : isHealthy === false
-                ? 'Backend Offline'
-                : 'Connecting...'}
+                ? 'Backend Connecting...'
+                : 'Checking...'}
             </span>
           </div>
 
-          <div className="hidden xl:flex items-center gap-1.5 text-[10px] text-amber-300/90 bg-amber-500/10 border border-amber-500/25 px-2.5 py-1.5 rounded-lg">
-            <ShieldAlert className="w-3.5 h-3.5 text-amber-400" />
+          <div className="hidden xl:flex items-center gap-1.5 text-[10px] font-semibold text-amber-800 bg-amber-50 border border-amber-200 px-2.5 py-1.5 rounded-lg">
+            <ShieldAlert className="w-3.5 h-3.5 text-amber-600" />
             <span>MD Sign-Off Required</span>
           </div>
 
           {isAuthenticated && user ? (
-            <div className="flex items-center space-x-2 bg-medical-dark border border-emerald-500/30 rounded-xl pl-3 pr-1.5 py-1">
+            <div className="flex items-center space-x-2 bg-emerald-50/70 border border-emerald-200 rounded-xl pl-3 pr-1.5 py-1">
               <div className="flex items-center gap-1.5 text-xs">
-                <UserCheck className="w-3.5 h-3.5 text-emerald-400" />
-                <span className="text-white font-medium text-[11px] max-w-[130px] truncate">
+                <UserCheck className="w-3.5 h-3.5 text-emerald-700" />
+                <span className="text-slate-900 font-semibold text-[11px] max-w-[130px] truncate">
                   {user.full_name}
                 </span>
               </div>
               <button
                 onClick={logout}
-                className="p-1.5 rounded-lg text-medical-muted hover:text-rose-300 hover:bg-rose-500/10 transition-colors"
+                className="p-1.5 rounded-lg text-slate-500 hover:text-rose-700 hover:bg-rose-100 transition-colors"
                 title="Sign Out"
               >
                 <LogOut className="w-3.5 h-3.5" />
@@ -138,10 +150,10 @@ export const Header: React.FC = () => {
           ) : (
             <button
               onClick={openAuthModal}
-              className="px-3 py-1.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/35 text-cyan-300 text-xs font-semibold flex items-center gap-1.5 transition-all"
+              className="px-3.5 py-1.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-2xs"
             >
               <LogIn className="w-3.5 h-3.5" />
-              <span>Clinician Login</span>
+              <span>Clinician Sign In</span>
             </button>
           )}
         </div>

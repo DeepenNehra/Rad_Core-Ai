@@ -48,7 +48,7 @@ class Settings:
     )
     JWT_ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = int(
-        (os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES") or "720").strip()
+        (os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES") or "43200").strip()
     )
 
     # Default Demo Clinician (auto-seeded on fresh DB if no users exist)

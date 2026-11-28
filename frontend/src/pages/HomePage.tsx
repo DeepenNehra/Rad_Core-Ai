@@ -12,7 +12,8 @@ import {
   CheckCircle2,
   AlertCircle,
   ShieldCheck,
-  Sparkles,
+  Activity,
+  Bone,
 } from 'lucide-react';
 import { UploadPanel } from '../components/UploadPanel';
 import { AnalysisLoader } from '../components/AnalysisLoader';
@@ -30,13 +31,23 @@ import { useAuth } from '../context/AuthContext';
 const MODALITY_CARDS = [
   {
     key: 'X-Ray',
-    title: 'Chest X-Ray',
-    count: '14 Pathologies',
-    model: 'microsoft/BiomedVLP-BioViL-T',
+    title: 'X-Ray (Auto: Chest & Bone)',
+    count: '22 Pathologies',
+    model: 'BioViL-T + BiomedCLIP Auto-Router',
     summary:
-      'Consolidation, Pleural Effusion, Cardiomegaly, Pneumothorax, Pulmonary Edema, Atelectasis, Bone Fracture.',
+      'Automatically distinguishes Chest vs. Limb/Bone X-rays: Pneumonia, Effusion, Cardiomegaly, Pneumothorax & any-body Bone Fractures.',
     icon: Layers,
-    accent: 'text-cyan-400 border-cyan-500/30 bg-cyan-500/10',
+    accent: 'text-teal-700 border-teal-200 bg-teal-50',
+  },
+  {
+    key: 'X-Ray (Bone / Fracture)',
+    title: 'Bone & Fracture X-Ray (All Body)',
+    count: '8 Ortho Pathologies',
+    model: 'microsoft/BiomedCLIP + Cortex Trace',
+    summary:
+      'Supports arm, wrist, hand, femur, tibia, knee, ankle, shoulder, clavicle, ribs & spine: Acute Fracture, Hairline/Stress, Dislocation, OA.',
+    icon: Bone,
+    accent: 'text-amber-700 border-amber-200 bg-amber-50',
   },
   {
     key: 'CT',
@@ -44,9 +55,9 @@ const MODALITY_CARDS = [
     count: '10 Pathologies',
     model: 'microsoft/BiomedCLIP-PubMedBERT',
     summary:
-      'Pulmonary Nodule, GGO, Intracranial Hemorrhage, Pulmonary Embolism, Emphysema, Acute Appendicitis.',
+      'Pulmonary Nodule, Ground-Glass Opacity, Intracranial Hemorrhage, Pulmonary Embolism, Emphysema, Acute Appendicitis.',
     icon: Cpu,
-    accent: 'text-blue-400 border-blue-500/30 bg-blue-500/10',
+    accent: 'text-sky-700 border-sky-200 bg-sky-50',
   },
   {
     key: 'MRI',
@@ -54,9 +65,9 @@ const MODALITY_CARDS = [
     count: '10 Pathologies',
     model: 'microsoft/BiomedCLIP-PubMedBERT',
     summary:
-      'Brain Tumor/Neoplasm, Vasogenic Edema, Acute Ischemic Stroke, Disc Herniation, ACL Tear, Hydrocephalus.',
+      'Brain Tumor/Neoplasm, Vasogenic Edema, Acute Ischemic Stroke, Lumbar Disc Herniation, ACL Tear, Hydrocephalus.',
     icon: Brain,
-    accent: 'text-indigo-400 border-indigo-500/30 bg-indigo-500/10',
+    accent: 'text-indigo-700 border-indigo-200 bg-indigo-50',
   },
   {
     key: 'Ultrasound',
@@ -64,9 +75,9 @@ const MODALITY_CARDS = [
     count: '10 Pathologies',
     model: 'microsoft/BiomedCLIP-PubMedBERT',
     summary:
-      'Simple Cyst, Cholelithiasis (Gallstones), Acute Cholecystitis, Ascites, DVT, Thyroid Nodule.',
+      'Simple Cyst, Cholelithiasis (Gallstones), Acute Cholecystitis, Ascites, Deep Vein Thrombosis, Thyroid Nodule.',
     icon: Radio,
-    accent: 'text-emerald-400 border-emerald-500/30 bg-emerald-500/10',
+    accent: 'text-emerald-700 border-emerald-200 bg-emerald-50',
   },
 ];
 
@@ -133,28 +144,30 @@ export const HomePage: React.FC = () => {
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
       {/* Top Workstation Banner */}
-      <div className="bg-gradient-to-r from-medical-panel via-medical-panel to-cyan-950/30 border border-medical-border rounded-2xl p-5 shadow-xl flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-cyan-400" />
-            <h1 className="text-lg sm:text-xl font-bold text-white tracking-tight">
-              Multimodal Medical Imaging AI Copilot Workstation
+            <span className="w-7 h-7 rounded-lg bg-teal-50 border border-teal-200 flex items-center justify-center">
+              <Activity className="w-4 h-4 text-teal-700" />
+            </span>
+            <h1 className="text-lg sm:text-xl font-display font-bold text-slate-900 tracking-tight">
+              Doctor Diagnostic Workstation
             </h1>
           </div>
-          <p className="text-xs text-medical-muted max-w-3xl leading-relaxed">
-            Clinically grounded vision-language diagnostics powered by{' '}
-            <strong className="text-cyan-300">Microsoft BioViL-T</strong> (Chest X-Ray) and{' '}
-            <strong className="text-cyan-300">Microsoft BiomedCLIP</strong> (CT, MRI, Ultrasound).
-            44 pathologies with spatial grounding, epistemic safety abstention, and phased care plans.
+          <p className="text-xs text-slate-600 max-w-3xl leading-relaxed">
+            Clinically grounded vision-language triage covering{' '}
+            <strong className="text-slate-900">All-Body X-Ray (Chest + Orthopedic Fractures)</strong>,{' '}
+            <strong className="text-slate-900">CT, MRI &amp; Ultrasound</strong>. 50+ pathologies
+            with spatial localization, safety abstention, ACR-style reporting, and Rx guidance.
           </p>
         </div>
 
         {analysisResult && (
           <button
             onClick={handleReset}
-            className="flex-shrink-0 px-4 py-2 rounded-xl bg-medical-dark hover:bg-medical-border border border-medical-border text-xs text-white font-semibold flex items-center gap-1.5 transition-colors"
+            className="flex-shrink-0 px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-xs text-slate-800 font-semibold flex items-center gap-1.5 transition-colors"
           >
-            <ArrowLeft className="w-3.5 h-3.5 text-cyan-400" />
+            <ArrowLeft className="w-3.5 h-3.5 text-teal-700" />
             <span>New Study Analysis</span>
           </button>
         )}
@@ -162,16 +175,16 @@ export const HomePage: React.FC = () => {
 
       {/* Error Alert */}
       {errorMessage && (
-        <div className="p-4 bg-rose-950/40 border border-rose-500/60 rounded-xl text-rose-200 text-xs flex items-center justify-between gap-3">
+        <div className="p-4 bg-rose-50 border border-rose-200 rounded-xl text-rose-800 text-xs flex items-center justify-between gap-3 shadow-sm">
           <div className="flex items-center space-x-2.5">
-            <AlertCircle className="w-4 h-4 text-rose-400 flex-shrink-0" />
+            <AlertCircle className="w-4 h-4 text-rose-600 flex-shrink-0" />
             <span>
               <strong>Pipeline Error:</strong> {errorMessage}
             </span>
           </div>
           <button
             onClick={() => setErrorMessage(null)}
-            className="text-rose-300 hover:text-white text-xs underline flex-shrink-0"
+            className="text-rose-700 hover:text-rose-900 text-xs underline flex-shrink-0 font-medium"
           >
             Dismiss
           </button>
@@ -196,21 +209,21 @@ export const HomePage: React.FC = () => {
             {isLoading ? (
               <AnalysisLoader />
             ) : (
-              <div className="bg-medical-panel/95 border border-medical-border rounded-2xl p-6 shadow-2xl space-y-5">
+              <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-5">
                 <div className="flex items-center justify-between">
                   <div>
-                    <h2 className="text-base font-bold text-white flex items-center gap-2">
-                      <HeartPulse className="w-4 h-4 text-cyan-400" />
-                      <span>Multimodal Foundation Stack (44 Pathologies)</span>
+                    <h2 className="text-base font-display font-bold text-slate-900 flex items-center gap-2">
+                      <HeartPulse className="w-4 h-4 text-teal-700" />
+                      <span>Multimodal Foundation Stack (All-Body Coverage)</span>
                     </h2>
-                    <p className="text-xs text-medical-muted mt-0.5">
-                      Click any modality card below to switch the active acquisition pipeline.
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      Select any modality below to configure the active clinical pipeline.
                     </p>
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-                  {MODALITY_CARDS.map((card) => {
+                  {MODALITY_CARDS.map((card, idx) => {
                     const Icon = card.icon;
                     const isSelected = selectedModality === card.key;
                     return (
@@ -219,26 +232,30 @@ export const HomePage: React.FC = () => {
                         type="button"
                         onClick={() => setSelectedModality(card.key)}
                         className={`text-left p-4 rounded-xl border transition-all ${
+                          idx === 0 ? 'md:col-span-2' : ''
+                        } ${
                           isSelected
-                            ? 'bg-cyan-950/25 border-cyan-400/60 shadow-md shadow-cyan-500/10'
-                            : 'bg-medical-dark/80 border-medical-border hover:border-cyan-500/35'
+                            ? 'bg-teal-50/70 border-teal-600 shadow-sm ring-1 ring-teal-600/20'
+                            : 'bg-slate-50/60 border-slate-200 hover:border-teal-400 hover:bg-white'
                         }`}
                       >
-                        <div className="flex items-center justify-between mb-2">
+                        <div className="flex items-center justify-between mb-2 gap-2">
                           <div className="flex items-center gap-2">
                             <div
-                              className={`w-7 h-7 rounded-lg border flex items-center justify-center ${card.accent}`}
+                              className={`w-7 h-7 rounded-lg border flex items-center justify-center flex-shrink-0 ${card.accent}`}
                             >
                               <Icon className="w-3.5 h-3.5" />
                             </div>
-                            <span className="font-bold text-white text-sm">{card.title}</span>
+                            <span className="font-semibold text-slate-900 text-sm">
+                              {card.title}
+                            </span>
                           </div>
-                          <span className="text-[10px] text-cyan-300 font-mono bg-medical-panel px-2 py-0.5 rounded border border-medical-border">
+                          <span className="text-[10px] text-teal-800 font-mono font-medium bg-white px-2 py-0.5 rounded-md border border-slate-200 flex-shrink-0">
                             {card.count}
                           </span>
                         </div>
-                        <p className="text-[11px] text-cyan-300 font-mono mb-1.5">{card.model}</p>
-                        <p className="text-medical-muted text-[11px] leading-relaxed">
+                        <p className="text-[11px] text-teal-700 font-mono mb-1.5">{card.model}</p>
+                        <p className="text-slate-600 text-[11px] leading-relaxed">
                           {card.summary}
                         </p>
                       </button>
@@ -247,11 +264,11 @@ export const HomePage: React.FC = () => {
                 </div>
 
                 {/* Traceable Evidence Chain Strip */}
-                <div className="pt-3 border-t border-medical-border">
-                  <h3 className="text-[11px] font-bold uppercase tracking-wider text-medical-muted mb-2.5">
+                <div className="pt-4 border-t border-slate-200">
+                  <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-2.5">
                     8-Stage Traceable AI Evidence Chain
                   </h3>
-                  <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-mono text-cyan-300">
+                  <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-mono text-slate-700">
                     {[
                       'DICOM / Scan',
                       'Calibration',
@@ -263,10 +280,10 @@ export const HomePage: React.FC = () => {
                       'Audit DB',
                     ].map((step, i, arr) => (
                       <React.Fragment key={step}>
-                        <span className="bg-medical-dark px-2.5 py-1 rounded-lg border border-medical-border">
+                        <span className="bg-slate-100 px-2.5 py-1 rounded-lg border border-slate-200 text-slate-800 font-medium">
                           {step}
                         </span>
-                        {i < arr.length - 1 && <span className="text-medical-muted">→</span>}
+                        {i < arr.length - 1 && <span className="text-slate-400">→</span>}
                       </React.Fragment>
                     ))}
                   </div>
@@ -279,26 +296,28 @@ export const HomePage: React.FC = () => {
         /* Full Doctor Workstation Multi-Panel View */
         <div className="space-y-6">
           {/* Top Metadata & Action Bar */}
-          <div className="bg-medical-panel/95 border border-medical-border rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4 text-xs shadow-xl">
+          <div className="bg-white border border-slate-200 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4 text-xs shadow-sm">
             <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
               <div>
-                <span className="text-medical-muted">Study ID:</span>{' '}
-                <span className="font-mono font-bold text-white">{analysisResult.study_id}</span>
+                <span className="text-slate-500">Study ID:</span>{' '}
+                <span className="font-mono font-bold text-slate-900">
+                  {analysisResult.study_id}
+                </span>
               </div>
               <div>
-                <span className="text-medical-muted">Modality:</span>{' '}
-                <span className="font-semibold text-cyan-400">{analysisResult.modality}</span>
+                <span className="text-slate-500">Modality:</span>{' '}
+                <span className="font-semibold text-teal-700">{analysisResult.modality}</span>
               </div>
               <div>
-                <span className="text-medical-muted">Patient:</span>{' '}
-                <span className="text-white">
+                <span className="text-slate-500">Patient:</span>{' '}
+                <span className="text-slate-900 font-medium">
                   {analysisResult.patient_info.patient_id} ({analysisResult.patient_info.age ?? 'N/A'}
                   y, {analysisResult.patient_info.gender})
                 </span>
               </div>
               <div>
-                <span className="text-medical-muted">Latency:</span>{' '}
-                <span className="font-mono text-cyan-300 font-semibold tabular-nums">
+                <span className="text-slate-500">Latency:</span>{' '}
+                <span className="font-mono text-teal-700 font-semibold tabular-nums">
                   {(analysisResult.processing_time_ms || 0).toFixed(1)} ms
                 </span>
               </div>
@@ -306,33 +325,33 @@ export const HomePage: React.FC = () => {
 
             <div className="flex flex-wrap items-center gap-2">
               {analysisResult.signed_off_by ? (
-                <span className="px-3 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 font-semibold flex items-center gap-1.5">
-                  <CheckCircle2 className="w-3.5 h-3.5" />
+                <span className="px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 font-semibold flex items-center gap-1.5">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
                   <span>Signed: {analysisResult.signed_off_by}</span>
                 </span>
               ) : (
                 <button
                   onClick={handleSignOff}
                   disabled={isSigningOff}
-                  className="px-3 py-1.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-500/40 text-emerald-300 font-semibold flex items-center gap-1.5 transition-colors"
+                  className="px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 text-emerald-800 font-semibold flex items-center gap-1.5 transition-colors"
                   title="Clinician Sign-Off (JWT Protected)"
                 >
-                  <ShieldCheck className="w-3.5 h-3.5" />
+                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
                   <span>{isSigningOff ? 'Signing...' : 'Verify & Sign Off'}</span>
                 </button>
               )}
 
               <button
                 onClick={() => downloadReportText(analysisResult)}
-                className="px-3 py-1.5 rounded-xl bg-medical-dark hover:bg-medical-border border border-medical-border text-white font-medium transition-colors flex items-center gap-1.5"
+                className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-800 font-medium transition-colors flex items-center gap-1.5"
               >
-                <Download className="w-3.5 h-3.5 text-cyan-400" />
+                <Download className="w-3.5 h-3.5 text-teal-700" />
                 <span>TXT</span>
               </button>
 
               <button
                 onClick={() => printClinicalReport(analysisResult)}
-                className="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white font-semibold shadow-md shadow-cyan-600/20 transition-all flex items-center gap-1.5"
+                className="px-3.5 py-1.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-semibold shadow-sm transition-all flex items-center gap-1.5"
               >
                 <Printer className="w-3.5 h-3.5" />
                 <span>Download Report &amp; Rx (PDF)</span>
