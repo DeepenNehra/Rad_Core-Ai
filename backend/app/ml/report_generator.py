@@ -134,11 +134,11 @@ class ReportGenerator:
         )
 
         return {
-            "examination": self._get_examination_description(modality, metadata),
+            "examination": self._get_examination_description(modality, metadata, sorted_findings),
             "technique": self._get_technique_description(modality, metadata),
-            "comparison": metadata.get("comparison", "No prior studies available for comparison."),
-            "findings": self._build_findings_narrative(sorted_findings, ruled_out, modality),
-            "impression": self._build_impression(sorted_findings, modality),
+            "comparison": self._build_comparison_text(patient_info, metadata),
+            "findings": self._build_findings_narrative(sorted_findings, ruled_out, modality, patient_info),
+            "impression": self._build_impression(sorted_findings, modality, patient_info),
             "urgency_level": self._determine_urgency(sorted_findings),
             "disclaimer": _DISCLAIMER,
         }
@@ -176,49 +176,69 @@ class ReportGenerator:
         findings: List[dict],
         ruled_out: List[str],
         modality: str,
+        patient_info: Optional[dict] = None,
     ) -> str:
         """
-        Build a multi-paragraph findings narrative organised by anatomical section.
+        Build a multi-paragraph clinical findings narrative organised by anatomical section,
+        ensuring zero detected pathologies are dropped and clinical context is preserved.
         """
         sections = _MODALITY_SECTIONS.get(modality, ["General Findings"])
         paragraphs: List[str] = []
+        assigned_keys: set[int] = set()
+
+        if patient_info and (patient_info.get("symptoms") and patient_info.get("symptoms") != "Not provided"):
+            age_str = f"{patient_info['age']}-year-old" if patient_info.get("age") else "Adult"
+            sex_str = patient_info.get("gender") or "patient"
+            paragraphs.append(
+                f"Clinical Correlation Context:\n"
+                f"  — Study evaluated for a {age_str} {sex_str} presenting with: "
+                f"{str(patient_info['symptoms']).rstrip('.')}."
+            )
+
+        def _format_finding_line(f: dict) -> str:
+            label = f.get("label", "Abnormality")
+            confidence = float(f.get("confidence", 0.0))
+            severity = f.get("severity", "")
+            description = f.get("evidence_text") or f.get("description", "")
+            is_critical = f.get("is_critical", False)
+            location = f.get("anatomical_location") or f.get("location", "")
+            bbox = f.get("bounding_box") or {}
+
+            sentence = f"  — {label}"
+            if location:
+                sentence += f" involving the {location}"
+            if severity:
+                sentence += f" [Severity: {severity}]"
+            sentence += f" — Calibrated AI Confidence: {confidence * 100:.1f}%"
+            if bbox and all(k in bbox for k in ("x", "y", "width", "height")):
+                sentence += f" (Localized ROI: {bbox['width']}×{bbox['height']} px at [{bbox['x']}, {bbox['y']}])"
+            if description:
+                sentence += f". Radiologic Feature: {str(description).rstrip('.')}."
+            if is_critical:
+                sentence += " [CRITICAL FINDING — URGENT PHYSICIAN REVIEW REQUIRED]"
+            return sentence
 
         for section in sections:
-            # Collect findings that belong to this anatomical section
             section_findings = self._assign_findings_to_section(findings, section, modality)
+            for item in section_findings:
+                assigned_keys.add(id(item))
 
             if section_findings:
-                lines = [f"{section}:"]
-                for f in section_findings:
-                    label = f.get("label", "Abnormality")
-                    confidence = float(f.get("confidence", 0.0))
-                    severity = f.get("severity", "")
-                    description = f.get("evidence_text") or f.get("description", "")
-                    is_critical = f.get("is_critical", False)
-                    location = f.get("anatomical_location") or f.get("location", "")
-
-                    sentence = f"  — {label}"
-                    if location:
-                        sentence += f" in the {location}"
-                    if severity:
-                        sentence += f" ({severity})"
-                    sentence += f", AI confidence {confidence * 100:.0f}%"
-                    if description:
-                        sentence += f". {description.rstrip('.')}."
-                    if is_critical:
-                        sentence += " *** CRITICAL FINDING — URGENT CLINICAL ATTENTION REQUIRED ***"
-                    lines.append(sentence)
-
+                lines = [f"{section}:"] + [_format_finding_line(f) for f in section_findings]
                 paragraphs.append("\n".join(lines))
             else:
-                paragraphs.append(f"{section}:\n  — No significant abnormality detected in this region.")
+                paragraphs.append(f"{section}:\n  — Unremarkable; no acute focal abnormality identified in this compartment.")
 
-        # Ruled-out section
+        unassigned = [f for f in findings if id(f) not in assigned_keys]
+        if unassigned:
+            lines = ["Additional Regional Findings:"] + [_format_finding_line(f) for f in unassigned]
+            paragraphs.append("\n".join(lines))
+
         if ruled_out:
-            ruled_text = ", ".join(ruled_out)
+            ruled_text = "; ".join(ruled_out)
             paragraphs.append(
-                f"Actively Assessed and Excluded:\n"
-                f"  — The following conditions were considered and not identified: {ruled_text}."
+                f"Actively Assessed & Pertinent Negatives:\n"
+                f"  — Excluded / within normal limits: {ruled_text}."
             )
 
         return "\n\n".join(paragraphs)
@@ -227,11 +247,26 @@ class ReportGenerator:
     # Impression
     # ------------------------------------------------------------------
 
-    def _build_impression(self, findings: List[dict], modality: str) -> str:
+    def _build_impression(
+        self,
+        findings: List[dict],
+        modality: str,
+        patient_info: Optional[dict] = None,
+    ) -> str:
         """
-        Return a numbered impression list (most critical finding first).
+        Return a numbered impression list (most critical finding first) with
+        modality-appropriate clinical closing guidance.
         """
         if not findings:
+            mod_upper = modality.upper()
+            if "BONE" in mod_upper or "FRACTURE" in mod_upper:
+                return "1. No acute displaced osseous fracture, cortical step-off, or joint dislocation identified. Correlate clinically if focal point tenderness persists."
+            if "MRI" in mod_upper:
+                return "1. No acute intracranial space-occupying lesion, mass effect, or large-territory acute ischemic infarct identified on this AI-assisted analysis."
+            if "CT" in mod_upper:
+                return "1. No acute focal pulmonary nodule, hemorrhage, or high-risk parenchymal abnormality identified on this AI-assisted analysis."
+            if "ULTRA" in mod_upper:
+                return "1. No acute cystic/calculous abnormality, wall thickening, or free fluid collection identified on this ultrasound study."
             return "1. No significant acute cardiopulmonary abnormality identified on this AI-assisted analysis."
 
         lines: List[str] = []
@@ -247,41 +282,97 @@ class ReportGenerator:
                 impression += f" — {location}"
             if severity:
                 impression += f" ({severity})"
-            impression += f" [Confidence: {confidence * 100:.0f}%]"
+            impression += f" [Confidence: {confidence * 100:.1f}%]"
             if is_critical:
-                impression += ". URGENT: Immediate clinical correlation required."
+                impression += " — URGENT: Immediate specialist / clinical escalation advised."
 
             lines.append(impression)
 
-        # Closing statement
-        lines.append(
-            f"{len(lines) + 1}. Clinical correlation with patient history and symptoms is "
-            "strongly recommended. This report is AI-assisted and requires radiologist validation."
-        )
+        symptoms = (patient_info or {}).get("symptoms")
+        if symptoms and symptoms != "Not provided":
+            lines.append(
+                f"{len(lines) + 1}. Correlate directly with reported clinical presentation "
+                f"(\"{str(symptoms).rstrip('.')}\") and verify via attending radiologist sign-off."
+            )
+        else:
+            lines.append(
+                f"{len(lines) + 1}. Clinical correlation with patient history, labs, and physical examination "
+                "is recommended prior to therapeutic action. Requires physician validation."
+            )
         return "\n".join(lines)
 
     # ------------------------------------------------------------------
     # Exam & technique descriptions
     # ------------------------------------------------------------------
 
-    def _get_examination_description(self, modality: str, metadata: dict) -> str:
-        """Return a modality-specific one-line exam description."""
+    def _build_comparison_text(self, patient_info: Optional[dict], metadata: dict) -> str:
+        if metadata.get("comparison"):
+            return str(metadata["comparison"])
+        hist = (patient_info or {}).get("clinical_history")
+        if hist and hist != "No prior historical context":
+            return f"No prior imaging on archive. Clinical background: {str(hist).rstrip('.')}."
+        return "No prior comparison studies available in archive."
+
+    def _infer_anatomical_region(self, modality: str, metadata: dict, findings: Optional[List[dict]] = None) -> str:
+        if metadata.get("region"):
+            return str(metadata["region"])
+        text = " ".join(
+            [
+                str(metadata.get("filename", "")),
+                str(metadata.get("sequence", "")),
+                " ".join(f"{f.get('label', '')} {f.get('anatomical_location', '')}" for f in (findings or [])),
+            ]
+        ).lower()
+
+        mod_upper = modality.upper()
+        if "BONE" in mod_upper or "FRACTURE" in mod_upper:
+            return "Musculoskeletal / Extremity"
+        if "MRI" in mod_upper:
+            if any(k in text for k in ("spine", "disc", "vertebra", "cervical", "lumbar", "cord")):
+                return "Spine & Paraspinal Canal"
+            if any(k in text for k in ("knee", "acl", "meniscus", "shoulder", "joint")):
+                return "Musculoskeletal Joint"
+            return "Brain & Cranium"
+        if "CT" in mod_upper:
+            if any(k in text for k in ("brain", "head", "intracranial", "hemorrhage", "stroke")):
+                return "Head / Brain"
+            if any(k in text for k in ("appendic", "liver", "hepatic", "renal", "kidney", "aorta", "abdom")):
+                return "Abdomen & Pelvis"
+            return "Chest / Thorax"
+        if "ULTRA" in mod_upper:
+            if any(k in text for k in ("thyroid", "neck")):
+                return "Thyroid / Neck Soft Tissue"
+            if any(k in text for k in ("dvt", "venous", "femoral", "popliteal")):
+                return "Lower Extremity Venous System"
+            return "Abdomen & Hepatobiliary / Renal"
+        return "Chest"
+
+    def _get_examination_description(
+        self,
+        modality: str,
+        metadata: dict,
+        findings: Optional[List[dict]] = None,
+    ) -> str:
+        """Return a modality- and anatomy-specific one-line exam description."""
         template = _MODALITY_EXAM_DESCRIPTIONS.get(
             modality,
             "Medical imaging study — {modality}",
         )
 
         contrast = metadata.get("contrast", False)
-        with_contrast = "with IV contrast" if contrast else "without contrast"
+        with_contrast = "with IV contrast" if contrast else "without IV contrast"
         view = metadata.get("view", "PA")
-        region = metadata.get("region", "chest")
+        region = self._infer_anatomical_region(modality, metadata, findings)
 
-        return template.format(
+        desc = template.format(
             view=view,
             region=region,
             with_contrast=with_contrast,
             modality=modality,
         )
+        if metadata.get("sequence"):
+            desc += f" ({metadata['sequence']})"
+        return desc
 
     def _get_technique_description(self, modality: str, metadata: dict) -> str:
         """Return a modality-specific technique line."""
@@ -366,10 +457,10 @@ class ReportGenerator:
         "Vasculature": ["aneurysm", "avm", "vascular", "mra"],
         "Spine": ["disc", "herniation", "spinal", "cord", "vertebra"],
         # Ultrasound sections
-        "Hepatobiliary": ["liver", "gallbladder", "bile", "hepatic", "cholecystitis"],
-        "Renal": ["kidney", "renal", "hydronephrosis", "calculus"],
-        "Vascular": ["aorta", "doppler", "thrombus", "dvt"],
-        "Soft Tissues": ["soft tissue", "lymph node", "thyroid", "hernia"],
+        "Hepatobiliary": ["liver", "gallbladder", "bile", "hepatic", "cholecystitis", "cholelithiasis", "gallstone", "cystic", "cyst", "ascites", "morison", "biliary"],
+        "Renal": ["kidney", "renal", "hydronephrosis", "calculus", "nephrolith"],
+        "Vascular": ["aorta", "doppler", "thrombus", "dvt", "vein", "venous"],
+        "Soft Tissues": ["soft tissue", "lymph node", "thyroid", "hernia", "swelling"],
     }
 
     def _assign_findings_to_section(
