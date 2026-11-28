@@ -62,7 +62,7 @@ class StudyRecord(Base):
     patient_id = Column(String(50), nullable=True, index=True)
 
     # Acquisition metadata
-    modality = Column(String(20), nullable=True)          # X-Ray / CT / MRI / Ultrasound
+    modality = Column(String(64), nullable=True)          # X-Ray / CT / MRI / Ultrasound / Bone
     filename = Column(String(255), nullable=True)
     is_dicom = Column(Boolean, default=False, nullable=False)
 

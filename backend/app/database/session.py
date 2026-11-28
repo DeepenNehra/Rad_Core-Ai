@@ -72,24 +72,60 @@ def get_db() -> Generator[Session, None, None]:
 # Schema initialisation & safe local migration
 # ---------------------------------------------------------------------------
 def _ensure_study_columns() -> None:
-    """Safely add new audit columns if upgrading an existing local SQLite DB."""
+    """Safely add any missing columns when upgrading an existing SQLite or Postgres DB."""
     try:
         inspector = inspect(engine)
-        if "study_records" not in inspector.get_table_names():
-            return
-        existing_cols = {col["name"] for col in inspector.get_columns("study_records")}
-        migrations = {
-            "evidence_chain_json": "TEXT",
-            "grounding_json": "TEXT",
-            "created_by_user": "VARCHAR(120)",
-            "signed_off_by": "VARCHAR(120)",
-            "signed_off_at": "TIMESTAMP",
-        }
-        with engine.begin() as conn:
-            for col_name, col_type in migrations.items():
-                if col_name not in existing_cols:
-                    conn.execute(text(f"ALTER TABLE study_records ADD COLUMN {col_name} {col_type}"))
-                    logger.info("Migrated column study_records.%s", col_name)
+        table_names = set(inspector.get_table_names())
+
+        if "study_records" in table_names:
+            existing_cols = {col["name"] for col in inspector.get_columns("study_records")}
+            study_migrations = {
+                "patient_id": "VARCHAR(50)",
+                "modality": "VARCHAR(64)",
+                "filename": "VARCHAR(255)",
+                "is_dicom": "BOOLEAN DEFAULT FALSE",
+                "age": "INTEGER",
+                "gender": "VARCHAR(20)",
+                "symptoms": "TEXT",
+                "clinical_history": "TEXT",
+                "findings_json": "TEXT",
+                "ruled_out_json": "TEXT",
+                "radiology_report_json": "TEXT",
+                "cds_json": "TEXT",
+                "patient_guidance_json": "TEXT",
+                "evidence_chain_json": "TEXT",
+                "grounding_json": "TEXT",
+                "urgency_level": "VARCHAR(20) DEFAULT 'ROUTINE'",
+                "processing_time_ms": "FLOAT",
+                "has_critical_finding": "BOOLEAN DEFAULT FALSE",
+                "created_by_user": "VARCHAR(120)",
+                "signed_off_by": "VARCHAR(120)",
+                "signed_off_at": "TIMESTAMP",
+            }
+            with engine.begin() as conn:
+                for col_name, col_type in study_migrations.items():
+                    if col_name not in existing_cols:
+                        conn.execute(text(f"ALTER TABLE study_records ADD COLUMN {col_name} {col_type}"))
+                        logger.info("Migrated column study_records.%s", col_name)
+                if not _is_sqlite:
+                    try:
+                        conn.execute(text("ALTER TABLE study_records ALTER COLUMN modality TYPE VARCHAR(64)"))
+                    except Exception:
+                        pass
+
+        if "users" in table_names:
+            existing_user_cols = {col["name"] for col in inspector.get_columns("users")}
+            user_migrations = {
+                "role": "VARCHAR(32) DEFAULT 'Radiologist'",
+                "department": "VARCHAR(80) DEFAULT 'Diagnostic Radiology'",
+                "is_active": "BOOLEAN DEFAULT TRUE",
+                "created_at": "TIMESTAMP",
+            }
+            with engine.begin() as conn:
+                for col_name, col_type in user_migrations.items():
+                    if col_name not in existing_user_cols:
+                        conn.execute(text(f"ALTER TABLE users ADD COLUMN {col_name} {col_type}"))
+                        logger.info("Migrated column users.%s", col_name)
     except Exception as exc:
         logger.warning("Column migration check skipped/warning: %s", exc)
 
