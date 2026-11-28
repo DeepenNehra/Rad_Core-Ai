@@ -303,7 +303,7 @@ class ReportGenerator:
             contrast_phrase_ct = "without contrast administration"
             contrast_phrase_mri = ""
 
-        return template.format(
+        base_technique = template.format(
             view=view,
             position=position,
             slice_thickness=slice_thickness,
@@ -311,6 +311,22 @@ class ReportGenerator:
             frequency=frequency,
             modality=modality,
         )
+
+        if metadata.get("is_volumetric") and metadata.get("volume_shape"):
+            vshape = "×".join(str(x) for x in metadata["volume_shape"])
+            extra = [f"3D volumetric acquisition ({vshape})"]
+            if metadata.get("voxel_spacing_mm"):
+                sp = "×".join(str(s) for s in metadata["voxel_spacing_mm"])
+                extra.append(f"voxel spacing {sp} mm")
+            if metadata.get("sequence"):
+                extra.append(f"sequence {metadata['sequence']}")
+            if metadata.get("selected_slice") and metadata.get("total_slices"):
+                extra.append(
+                    f"peak diagnostic slice #{metadata['selected_slice']}/{metadata['total_slices']} analyzed"
+                )
+            return f"{base_technique} Volumetric parameters: {', '.join(extra)}."
+
+        return base_technique
 
     # ------------------------------------------------------------------
     # Private section assignment
@@ -342,7 +358,9 @@ class ReportGenerator:
         # MRI sections
         "Brain Parenchyma": [
             "infarct", "stroke", "tumour", "tumor", "neoplasm", "glioma",
-            "metastasis", "haemorrhage", "hemorrhage", "brain",
+            "metastasis", "haemorrhage", "hemorrhage", "brain", "edema",
+            "vasogenic", "hyperintensity", "lesion", "plaque", "hydrocephalus",
+            "ventricle", "midline",
         ],
         "Extra-Axial Spaces": ["subdural", "epidural", "subarachnoid", "extra-axial"],
         "Vasculature": ["aneurysm", "avm", "vascular", "mra"],
@@ -365,7 +383,7 @@ class ReportGenerator:
         matched: List[dict] = []
         for f in findings:
             label_lower = str(f.get("label", "")).lower()
-            desc_lower = str(f.get("description", "")).lower()
+            desc_lower = str(f.get("evidence_text") or f.get("description", "")).lower()
             search_text = label_lower + " " + desc_lower
             if any(kw in search_text for kw in keywords):
                 matched.append(f)

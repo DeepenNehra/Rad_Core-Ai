@@ -75,7 +75,21 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/v1", tags=["MEDIVISTA AI"])
 
-ALLOWED_EXTENSIONS = {".dcm", ".dicom", ".png", ".jpg", ".jpeg"}
+ALLOWED_EXTENSIONS = {
+    ".dcm",
+    ".dicom",
+    ".ima",
+    ".nii",
+    ".nii.gz",
+    ".nrrd",
+    ".png",
+    ".jpg",
+    ".jpeg",
+    ".tif",
+    ".tiff",
+    ".webp",
+    ".bmp",
+}
 
 
 # ---------------------------------------------------------------------------
@@ -178,7 +192,10 @@ async def get_me(current_user: UserRecord = Depends(get_current_user)) -> Dict[s
     response_class=JSONResponse,
 )
 async def analyze_study(
-    file: UploadFile = File(..., description="Medical image file (.dcm, .dicom, .png, .jpg, .jpeg)"),
+    file: UploadFile = File(
+        ...,
+        description="Medical image/volume (.nii, .nii.gz, .nrrd, .dcm, .dicom, .ima, .tif, .tiff, .png, .jpg, .jpeg, .webp, .bmp)",
+    ),
     modality: str = Form(default="X-Ray", description="Modality: X-Ray, CT, MRI, Ultrasound"),
     patient_id: Optional[str] = Form(default="PT-UNKNOWN", description="Patient identifier"),
     age: Optional[int] = Form(default=None, description="Patient age"),

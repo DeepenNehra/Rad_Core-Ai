@@ -89,13 +89,31 @@ def run_full_analysis(
         "clinical_history": merged_history,
     }
 
+    vol_desc = ""
+    if metadata.get("is_volumetric") and metadata.get("volume_shape"):
+        vshape = "x".join(str(x) for x in metadata["volume_shape"])
+        seq_str = f", sequence {metadata['sequence']}" if metadata.get("sequence") else ""
+        vol_desc = (
+            f" Selected optimal axial key-slice #{metadata.get('selected_slice', 1)}/{metadata.get('total_slices', 1)}"
+            f" from 3D volume ({vshape}{seq_str})."
+        )
+
     evidence_chain.append({
         "step": 1,
         "stage": "Ingestion & Radiometric Preprocessing",
-        "description": f"Ingested {metadata.get('format')} scan ({metadata.get('original_size', (0,0))[0]}x{metadata.get('original_size', (0,0))[1]}). Applied radiometric normalization and photometric polarity calibration.",
+        "description": (
+            f"Ingested {metadata.get('format')} scan ({metadata.get('original_size', (0,0))[0]}x{metadata.get('original_size', (0,0))[1]})."
+            f"{vol_desc} Applied radiometric normalization and polarity calibration."
+        ),
         "data": {
             "format": metadata.get("format"),
             "is_dicom": metadata.get("is_dicom", False),
+            "is_volumetric": metadata.get("is_volumetric", False),
+            "volume_shape": metadata.get("volume_shape"),
+            "selected_slice": metadata.get("selected_slice"),
+            "total_slices": metadata.get("total_slices"),
+            "sequence": metadata.get("sequence"),
+            "voxel_spacing_mm": metadata.get("voxel_spacing_mm"),
             "photometric_interpretation": metadata.get("photometric_interpretation"),
             "dimensions": metadata.get("original_size"),
         },

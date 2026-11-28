@@ -106,7 +106,7 @@ export const UploadPanel: React.FC<UploadPanelProps> = ({
       setPreviewUrl(null);
       return;
     }
-    const isRaster = /\.(png|jpg|jpeg)$/i.test(file.name);
+    const isRaster = /\.(png|jpg|jpeg|webp|bmp)$/i.test(file.name);
     if (!isRaster) {
       setPreviewUrl(null);
       return;
@@ -115,6 +115,17 @@ export const UploadPanel: React.FC<UploadPanelProps> = ({
     setPreviewUrl(url);
     return () => URL.revokeObjectURL(url);
   }, [file]);
+
+  const autoRouteModalityFromFile = (selectedFile: File) => {
+    const lower = selectedFile.name.toLowerCase();
+    if (lower.endsWith('.nii') || lower.endsWith('.nii.gz') || lower.endsWith('.nrrd')) {
+      if (/(flair|t1ce|t1|t2|dwi|adc|brats|mri|brain|spine)/.test(lower)) {
+        handleModalitySelect('MRI');
+      } else if (/(ct|luna|chest_ct|head_ct)/.test(lower)) {
+        handleModalitySelect('CT');
+      }
+    }
+  };
 
   const applyPreset = (preset: PresetCase) => {
     setModality(preset.modality);
@@ -142,13 +153,17 @@ export const UploadPanel: React.FC<UploadPanelProps> = ({
     e.preventDefault();
     setIsDragOver(false);
     if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-      setFile(e.dataTransfer.files[0]);
+      const f = e.dataTransfer.files[0];
+      setFile(f);
+      autoRouteModalityFromFile(f);
     }
   };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
-      setFile(e.target.files[0]);
+      const f = e.target.files[0];
+      setFile(f);
+      autoRouteModalityFromFile(f);
     }
   };
 
@@ -180,7 +195,7 @@ export const UploadPanel: React.FC<UploadPanelProps> = ({
               Study Ingestion &amp; Acquisition
             </h2>
             <p className="text-[11px] text-slate-500">
-              DICOM (.dcm) or PNG / JPG with patient context
+              NIfTI (.nii / .nii.gz), NRRD, DICOM (.dcm), TIFF, PNG, JPG
             </p>
           </div>
         </div>
@@ -231,7 +246,7 @@ export const UploadPanel: React.FC<UploadPanelProps> = ({
           <input
             ref={fileInputRef}
             type="file"
-            accept=".dcm,.dicom,.png,.jpg,.jpeg"
+            accept=".dcm,.dicom,.ima,.nii,.nii.gz,.nrrd,.png,.jpg,.jpeg,.tif,.tiff,.webp,.bmp"
             onChange={handleFileChange}
             className="hidden"
           />
@@ -253,7 +268,13 @@ export const UploadPanel: React.FC<UploadPanelProps> = ({
                 <div className="min-w-0">
                   <p className="text-xs font-semibold text-emerald-900 truncate">{file.name}</p>
                   <p className="text-[11px] text-slate-500 tabular-nums">
-                    {(file.size / 1024).toFixed(1)} KB • Ready for Inference
+                    {(file.size / 1024 / 1024 >= 1
+                      ? `${(file.size / (1024 * 1024)).toFixed(2)} MB`
+                      : `${(file.size / 1024).toFixed(1)} KB`)}{' '}
+                    •{' '}
+                    {/\.(nii|nii\.gz|nrrd)$/i.test(file.name)
+                      ? '3D Volume (Auto Key-Slice)'
+                      : 'Ready for Inference'}
                   </p>
                 </div>
               </div>
@@ -278,7 +299,7 @@ export const UploadPanel: React.FC<UploadPanelProps> = ({
                 Drop medical scan here or <span className="text-teal-700 underline">browse</span>
               </p>
               <p className="text-[11px] text-slate-500 mt-1">
-                Supports DICOM (.dcm), PNG, JPG, JPEG
+                Supports .nii, .nii.gz, .nrrd, DICOM (.dcm/.ima), 16-bit TIFF, PNG, JPG, WebP
               </p>
             </div>
           )}
