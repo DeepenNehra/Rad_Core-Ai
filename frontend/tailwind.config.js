@@ -4,28 +4,25 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        sans: ['Outfit', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'sans-serif'],
-        display: ['Outfit', 'sans-serif'],
-        cursive: ['"Reenie Beanie"', 'cursive'],
-        mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+        sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'sans-serif'],
+        display: ['Plus Jakarta Sans', 'Inter', 'sans-serif'],
+        mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
       },
       colors: {
-        softly: {
-          bg: '#FDFCF8',
-          sage: '#E8EFE8',
-          lavender: '#EFEDF4',
-          peach: '#FFB7B2',
-          blush: '#FFE4E1',
-          lilac: '#E6E6FA',
-          ink: '#292524',
-          muted: '#78716C',
-        },
-      },
-      boxShadow: {
-        soft: '0 4px 20px -2px rgba(0, 0, 0, 0.05)',
-        peach: '0 8px 24px -4px rgba(255, 183, 178, 0.55)',
-      },
-    },
+        clinical: {
+          bg: '#f5f7fa',
+          card: '#ffffff',
+          subtle: '#f8fafc',
+          border: '#e2e8f0',
+          ink: '#0f172a',
+          body: '#334155',
+          muted: '#64748b',
+          teal: '#0f766e',
+          tealHover: '#115e59',
+          blue: '#0369a1',
+        }
+      }
+    }
   },
-  plugins: [],
-};
+  plugins: []
+}

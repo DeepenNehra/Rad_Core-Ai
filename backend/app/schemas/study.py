@@ -83,6 +83,8 @@ class PrescriptionItem(BaseModel):
     Standardized clinician-reviewable prescription recommendation.
     """
     medication_name: str = Field(..., description="Brand/Generic medication title")
+    therapeutic_class: Optional[str] = Field(default=None, description="Pharmacological drug class")
+    used_for: Optional[str] = Field(default=None, description="Clear clinical indication: what this medicine is used for")
     dosage: str = Field(..., description="Dosage specification (e.g. 625mg)")
     frequency: str = Field(..., description="Dosing schedule (e.g. Twice daily after meals)")
     duration: str = Field(..., description="Treatment course duration (e.g. 7 days)")

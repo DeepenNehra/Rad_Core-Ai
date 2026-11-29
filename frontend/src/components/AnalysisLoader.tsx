@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { CheckCircle2, Loader2, ShieldCheck } from 'lucide-react';
 
 const STAGES = [
-  'Ingesting DICOM / NIfTI / Raster Scan',
+  'Ingesting DICOM / Raster Scan & Metadata',
   'Radiometric & Photometric Calibration',
   'Microsoft Vision-Language Inference',
   'Epistemic Uncertainty & Abstention Gate',
@@ -23,29 +23,29 @@ export const AnalysisLoader: React.FC = () => {
   }, []);
 
   return (
-    <div className="bg-white border border-stone-200/80 rounded-[2rem] p-6 shadow-soft space-y-5">
-      <div className="flex items-center justify-between border-b border-stone-100 pb-4">
+    <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-5">
+      <div className="flex items-center justify-between border-b border-slate-100 pb-4">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-2xl bg-[#FFE4E1] flex items-center justify-center">
-            <Loader2 className="w-5 h-5 text-[#292524] animate-spin" />
+          <div className="w-10 h-10 rounded-xl bg-teal-50 border border-teal-200 flex items-center justify-center">
+            <Loader2 className="w-5 h-5 text-teal-700 animate-spin" />
           </div>
           <div>
-            <h3 className="text-sm font-semibold text-[#292524]">
-              Executing 8-stage traceable AI evidence chain
+            <h3 className="text-sm font-display font-bold text-slate-900">
+              Executing 8-Stage Traceable AI Evidence Chain
             </h3>
-            <p className="text-xs text-[#78716C]">
+            <p className="text-xs text-slate-500">
               Running multimodal inference &amp; epistemic safety verification...
             </p>
           </div>
         </div>
-        <span className="text-xs font-mono font-semibold text-[#292524] tabular-nums">
+        <span className="text-xs font-mono font-semibold text-teal-700 tabular-nums">
           {Math.round(((activeIdx + 1) / STAGES.length) * 100)}%
         </span>
       </div>
 
-      <div className="w-full h-2.5 bg-stone-100 rounded-full overflow-hidden">
+      <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden border border-slate-200">
         <div
-          className="h-full bg-[#FFB7B2] transition-all duration-300 rounded-full"
+          className="h-full bg-teal-700 transition-all duration-300"
           style={{ width: `${((activeIdx + 1) / STAGES.length) * 100}%` }}
         />
       </div>
@@ -57,20 +57,20 @@ export const AnalysisLoader: React.FC = () => {
           return (
             <div
               key={stage}
-              className={`px-3.5 py-2.5 rounded-2xl border text-xs flex items-center gap-2.5 transition-all ${
+              className={`px-3 py-2 rounded-xl border text-xs flex items-center gap-2.5 transition-all ${
                 isDone
-                  ? 'bg-[#E8EFE8] border-stone-200/70 text-[#292524]'
+                  ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
                   : isCurrent
-                  ? 'bg-[#FFE4E1]/60 border-[#FFB7B2] text-[#292524] font-medium shadow-2xs'
-                  : 'bg-[#FDFCF8] border-stone-200/60 text-[#78716C]'
+                  ? 'bg-teal-50 border-teal-300 text-slate-900 font-medium shadow-2xs'
+                  : 'bg-slate-50 border-slate-200 text-slate-400'
               }`}
             >
               {isDone ? (
-                <CheckCircle2 className="w-4 h-4 text-emerald-700 flex-shrink-0" />
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0" />
               ) : isCurrent ? (
-                <Loader2 className="w-4 h-4 text-[#292524] animate-spin flex-shrink-0" />
+                <Loader2 className="w-4 h-4 text-teal-700 animate-spin flex-shrink-0" />
               ) : (
-                <span className="w-4 h-4 rounded-full border border-stone-300 flex-shrink-0" />
+                <span className="w-4 h-4 rounded-full border border-slate-300 flex-shrink-0" />
               )}
               <span className="truncate">{stage}</span>
             </div>
@@ -78,9 +78,9 @@ export const AnalysisLoader: React.FC = () => {
         })}
       </div>
 
-      <div className="flex items-center justify-center gap-2 text-[11px] text-[#78716C] pt-1">
-        <ShieldCheck className="w-3.5 h-3.5 text-[#292524]" />
-        <span>Non-autonomous advisory · Mandatory physician review enforced</span>
+      <div className="flex items-center justify-center gap-2 text-[11px] text-slate-500 pt-1">
+        <ShieldCheck className="w-3.5 h-3.5 text-teal-700" />
+        <span>Non-autonomous advisory • Mandatory physician review enforced</span>
       </div>
     </div>
   );

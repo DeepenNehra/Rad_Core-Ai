@@ -409,57 +409,57 @@ export const Medical3DViewer: React.FC = () => {
   }, [activeSpecimen]);
 
   return (
-    <div className="bg-white border border-stone-200/80 rounded-[2rem] shadow-soft overflow-hidden">
+    <div className="bg-white border border-slate-300/80 rounded-2xl shadow-md overflow-hidden">
       {/* Top Bar */}
-      <div className="px-5 py-3.5 border-b border-stone-100 flex items-center justify-between gap-2 bg-[#FDFCF8]">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <RotateCw className="w-4 h-4 text-[#e07a73] animate-[spin_12s_linear_infinite] flex-shrink-0" />
-          <span className="text-xs font-semibold text-[#292524] truncate">
-            Interactive 3D anatomy
+      <div className="px-4 py-3 border-b border-slate-200 flex items-center justify-between gap-2 bg-slate-50">
+        <div className="flex items-center gap-2 min-w-0">
+          <RotateCw className="w-4 h-4 text-teal-700 animate-[spin_10s_linear_infinite] flex-shrink-0" />
+          <span className="text-xs font-semibold text-slate-900 truncate">
+            Real 3D Anatomical Viewer
           </span>
-          <span className="hidden sm:inline-block text-[10px] font-medium px-2.5 py-0.5 rounded-full bg-[#EFEDF4] text-[#292524] flex-shrink-0">
+          <span className="hidden sm:inline-block text-[10px] font-semibold px-2 py-0.5 rounded-md bg-teal-50 text-teal-800 border border-teal-200 flex-shrink-0">
             {currentSpec.badge}
           </span>
         </div>
 
         <div className="flex items-center gap-2 flex-shrink-0">
-          <span className="text-[11px] text-[#78716C] hidden sm:inline">
-            Drag to rotate · Scroll to zoom
+          <span className="text-[11px] text-slate-500 hidden sm:inline">
+            Drag to rotate • Scroll to zoom
           </span>
           <button
             type="button"
             onClick={handleResetView}
-            className="px-3 py-1 rounded-full bg-white hover:bg-stone-50 border border-stone-200 text-[11px] font-medium text-[#292524] flex items-center gap-1 transition-colors"
+            className="px-2 py-1 rounded-md bg-white hover:bg-slate-100 border border-slate-300 text-[11px] font-medium text-slate-700 flex items-center gap-1 transition-colors"
             title="Reset 3D camera"
           >
-            <Maximize2 className="w-3 h-3 text-[#e07a73]" />
+            <Maximize2 className="w-3 h-3 text-teal-700" />
             <span>Reset</span>
           </button>
         </div>
       </div>
 
-      {/* High-Contrast Studio PACS Stage inside Softly Living Room Frame */}
-      <div className="relative h-[340px] sm:h-[380px] w-full bg-[radial-gradient(ellipse_at_50%_38%,#292524_0%,#141210_100%)]">
+      {/* High-Contrast Dark PACS Studio Viewport for Crisp Anatomical Rendering */}
+      <div className="relative h-[340px] sm:h-[380px] w-full bg-[radial-gradient(ellipse_at_50%_38%,#1e293b_0%,#0b1120_100%)]">
         <div
           ref={mountRef}
           className="w-full h-full cursor-grab active:cursor-grabbing"
         />
 
         {/* Subtle Viewport Spec Stamp */}
-        <div className="absolute bottom-3 left-4 pointer-events-none px-3 py-1 rounded-full bg-[#292524]/75 border border-stone-600/40 text-[10px] font-mono text-[#FFE4E1]">
-          {currentSpec.label} · interactive 3D mesh
+        <div className="absolute bottom-3 left-3 pointer-events-none px-2.5 py-1 rounded-md bg-slate-950/65 border border-slate-700/70 text-[10px] font-mono text-teal-300">
+          SPECIMEN: {currentSpec.label.toUpperCase()} • CALIBRATED TURNTABLE
         </div>
 
         {/* Loading Overlay */}
         {isLoadingModel && (
-          <div className="absolute inset-0 bg-[#141210]/75 backdrop-blur-xs flex flex-col items-center justify-center p-6 text-center pointer-events-none">
-            <Loader2 className="w-7 h-7 text-[#FFB7B2] animate-spin mb-2.5" />
-            <p className="text-xs font-medium text-[#FDFCF8]">
-              Loading {currentSpec.label.toLowerCase()} mesh... {loadProgress}%
+          <div className="absolute inset-0 bg-slate-950/75 backdrop-blur-xs flex flex-col items-center justify-center p-6 text-center pointer-events-none">
+            <Loader2 className="w-7 h-7 text-teal-400 animate-spin mb-2.5" />
+            <p className="text-xs font-semibold text-slate-100">
+              Loading 3D {currentSpec.label} Mesh... {loadProgress}%
             </p>
-            <div className="w-44 h-1.5 bg-stone-700 rounded-full overflow-hidden mt-2">
+            <div className="w-44 h-1.5 bg-slate-800 rounded-full overflow-hidden mt-2">
               <div
-                className="h-full bg-[#FFB7B2] transition-all duration-200"
+                className="h-full bg-teal-400 transition-all duration-200"
                 style={{ width: `${Math.max(8, loadProgress)}%` }}
               />
             </div>
@@ -468,15 +468,15 @@ export const Medical3DViewer: React.FC = () => {
 
         {loadError && (
           <div className="absolute inset-0 flex items-center justify-center p-4 text-center">
-            <span className="text-xs text-[#292524] bg-[#FFE4E1] border border-[#FFB7B2] px-4 py-2 rounded-full">
+            <span className="text-xs text-rose-200 bg-rose-950/80 border border-rose-500/40 px-3 py-2 rounded-lg">
               {loadError}
             </span>
           </div>
         )}
       </div>
 
-      {/* Tactile Pastel Specimen Tabs */}
-      <div className="p-3.5 bg-[#FDFCF8] border-t border-stone-100 grid grid-cols-3 gap-2">
+      {/* Specimen Selector Tabs */}
+      <div className="p-3 bg-slate-50 border-t border-slate-200 grid grid-cols-3 gap-2">
         {SPECIMENS.map((spec) => {
           const isActive = spec.id === activeSpecimen;
           return (
@@ -484,16 +484,18 @@ export const Medical3DViewer: React.FC = () => {
               key={spec.id}
               type="button"
               onClick={() => setActiveSpecimen(spec.id)}
-              className={`px-3.5 py-2.5 rounded-2xl text-left border transition-all min-w-0 ${
+              className={`px-3 py-2 rounded-xl text-left border transition-all min-w-0 ${
                 isActive
-                  ? 'bg-[#FFB7B2]/45 border-[#FFB7B2] text-[#292524] shadow-2xs'
-                  : 'bg-white border-stone-200/80 text-[#78716C] hover:bg-stone-50 hover:text-[#292524]'
+                  ? 'bg-teal-700 border-teal-800 text-white shadow-sm'
+                  : 'bg-white border-slate-200 text-slate-700 hover:border-teal-400 hover:bg-teal-50/40'
               }`}
             >
-              <span className="block text-xs font-semibold truncate text-[#292524]">
-                {spec.label}
-              </span>
-              <span className="block text-[10px] text-[#78716C] mt-0.5 truncate">
+              <span className="block text-xs font-semibold truncate">{spec.label}</span>
+              <span
+                className={`block text-[10px] mt-0.5 truncate ${
+                  isActive ? 'text-teal-100' : 'text-slate-500'
+                }`}
+              >
                 {spec.subtitle}
               </span>
             </button>

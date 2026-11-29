@@ -84,12 +84,12 @@ export const PatientGuidancePanel: React.FC<PatientGuidancePanelProps> = ({ guid
 
       {/* Tab 1: Prescriptions Draft */}
       {activeTab === 'prescriptions' && (
-        <div className="space-y-3 overflow-y-auto max-h-[460px] pr-1 text-xs">
+        <div className="space-y-3 overflow-y-auto max-h-[500px] pr-1 text-xs">
           <div className="p-3.5 bg-[#E8EFE8]/85 border border-stone-200/60 rounded-2xl text-[#292524] text-[11px] flex items-center gap-2">
             <ShieldCheck className="w-4 h-4 text-emerald-700 flex-shrink-0" />
             <span>
-              <strong>Physician-reviewable draft (Rx):</strong> Formulated from clinical presentation
-              and guidelines. Requires physician sign-off prior to dispensing.
+              <strong>Physician-reviewable draft (Rx):</strong> Includes therapeutic class, explicit{' '}
+              <em>Used For</em> clinical purpose, dosing schedule, and safety precautions.
             </span>
           </div>
 
@@ -97,15 +97,24 @@ export const PatientGuidancePanel: React.FC<PatientGuidancePanelProps> = ({ guid
             {guidance.prescriptions_draft.map((rx, idx) => (
               <div
                 key={idx}
-                className="bg-[#FDFCF8] rounded-3xl border border-stone-200/80 p-4 hover:border-[#FFB7B2] transition-colors flex flex-col justify-between"
+                className="bg-[#FDFCF8] rounded-3xl border border-stone-200/80 p-4 hover:border-[#FFB7B2] transition-colors flex flex-col justify-between gap-2.5"
               >
-                <div>
-                  <div className="flex items-start justify-between gap-2 mb-2">
-                    <div className="flex items-center space-x-2">
-                      <span className="font-mono text-[#e07a73] font-bold text-xs">Rx #{idx + 1}</span>
-                      <h4 className="font-semibold text-[#292524] text-sm tracking-tight">
-                        {rx.medication_name}
-                      </h4>
+                <div className="space-y-2.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="flex items-center space-x-2">
+                        <span className="font-mono text-[#e07a73] font-bold text-xs flex-shrink-0">
+                          Rx #{idx + 1}
+                        </span>
+                        <h4 className="font-semibold text-[#292524] text-sm tracking-tight">
+                          {rx.medication_name}
+                        </h4>
+                      </div>
+                      {rx.therapeutic_class && (
+                        <span className="inline-block mt-1 text-[10px] font-medium px-2.5 py-0.5 rounded-full bg-[#EFEDF4] text-[#78716C]">
+                          {rx.therapeutic_class}
+                        </span>
+                      )}
                     </div>
                     <div className="flex items-center space-x-1.5 text-[10px] flex-shrink-0">
                       <span className="px-2.5 py-0.5 rounded-full bg-white border border-stone-200 text-[#292524] font-mono font-semibold">
@@ -117,7 +126,15 @@ export const PatientGuidancePanel: React.FC<PatientGuidancePanelProps> = ({ guid
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2 text-[11px] mb-2.5 bg-white p-3 rounded-2xl border border-stone-200/70">
+                  {/* Used For / Clinical Indication Callout */}
+                  <div className="bg-[#E8EFE8]/75 border border-stone-200/60 rounded-2xl p-3 text-[11px] text-[#292524]">
+                    <span className="font-semibold uppercase text-[10px] tracking-wider text-emerald-800 block mb-0.5">
+                      Used for (Clinical purpose)
+                    </span>
+                    <p className="leading-relaxed">{rx.used_for || rx.instructions}</p>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2 text-[11px] bg-white p-3 rounded-2xl border border-stone-200/70">
                     <div>
                       <span className="text-[#78716C] block text-[10px] uppercase font-medium">
                         Schedule
@@ -132,15 +149,17 @@ export const PatientGuidancePanel: React.FC<PatientGuidancePanelProps> = ({ guid
                     </div>
                   </div>
 
-                  <p className="text-[11px] text-[#78716C] mb-2">
-                    <strong className="text-[#292524]">Directions:</strong> {rx.instructions}
+                  <p className="text-[11px] text-[#78716C]">
+                    <strong className="text-[#292524]">How to take:</strong> {rx.instructions}
                   </p>
                 </div>
 
                 {rx.precaution && (
                   <p className="text-[10px] text-[#292524] italic bg-[#FFE4E1]/50 px-3 py-2 rounded-2xl border border-[#FFB7B2]/70 flex items-start gap-1.5">
                     <AlertTriangle className="w-3.5 h-3.5 text-[#e07a73] flex-shrink-0 mt-0.5" />
-                    <span>{rx.precaution}</span>
+                    <span>
+                      <strong>Precaution:</strong> {rx.precaution}
+                    </span>
                   </p>
                 )}
               </div>
@@ -151,7 +170,7 @@ export const PatientGuidancePanel: React.FC<PatientGuidancePanelProps> = ({ guid
 
       {/* Tab 2: What Patient Must Avoid */}
       {activeTab === 'avoid' && (
-        <div className="space-y-3 overflow-y-auto max-h-[460px] pr-1 text-xs">
+        <div className="space-y-3 overflow-y-auto max-h-[500px] pr-1 text-xs">
           <div className="p-3.5 bg-[#FFE4E1]/70 border border-[#FFB7B2] rounded-2xl text-[#292524] text-[11px] flex items-center gap-2">
             <Ban className="w-4 h-4 text-rose-700 flex-shrink-0" />
             <span>
@@ -193,7 +212,7 @@ export const PatientGuidancePanel: React.FC<PatientGuidancePanelProps> = ({ guid
 
       {/* Tab 3: Sequential Care Plan */}
       {activeTab === 'sequential' && (
-        <div className="space-y-4 overflow-y-auto max-h-[460px] pr-1 text-xs">
+        <div className="space-y-4 overflow-y-auto max-h-[500px] pr-1 text-xs">
           <div className="p-3.5 bg-[#EFEDF4]/80 border border-stone-200/60 rounded-2xl text-[#292524] text-[11px] flex items-center gap-2">
             <Clock className="w-4 h-4 text-[#292524] flex-shrink-0" />
             <span>
@@ -234,7 +253,7 @@ export const PatientGuidancePanel: React.FC<PatientGuidancePanelProps> = ({ guid
 
       {/* Tab 4: Emergency Red Flags */}
       {activeTab === 'redflags' && (
-        <div className="space-y-3 overflow-y-auto max-h-[460px] pr-1 text-xs">
+        <div className="space-y-3 overflow-y-auto max-h-[500px] pr-1 text-xs">
           <div className="p-4 bg-[#FFE4E1] border border-[#FFB7B2] rounded-3xl text-[#292524] text-xs">
             <h4 className="font-semibold text-sm mb-1 text-rose-800 flex items-center gap-1.5">
               <AlertOctagon className="w-4 h-4" />

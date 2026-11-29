@@ -819,48 +819,58 @@ class CDSEngine:
             prescriptions = [
                 {
                     "medication_name": "Amoxicillin + Clavulanic Acid (Augmentin)",
+                    "therapeutic_class": "Beta-Lactam / Beta-Lactamase Inhibitor Antibiotic",
+                    "used_for": "Used for treating the primary bacterial lung infection causing lobar consolidation and alveolar air-space pus/fluid buildup.",
                     "dosage": "625 mg (or 875/125 mg)",
                     "frequency": "Twice daily (every 12 hours) after meals",
                     "duration": "7 consecutive days",
                     "route": "Oral tablet",
-                    "instructions": "Complete full antimicrobial course even if symptoms resolve early. Take with food to minimize GI discomfort.",
-                    "precaution": "Contraindicated in severe penicillin allergy or prior cholestatic jaundice."
+                    "instructions": "Complete full antimicrobial course even if symptoms resolve early. Take at the start of a meal to minimize stomach upset.",
+                    "precaution": "Contraindicated in severe penicillin allergy or prior amoxicillin-associated cholestatic jaundice."
                 },
                 {
-                    "medication_name": "Azithromycin (AzaSite / Zithromax)",
+                    "medication_name": "Azithromycin (Zithromax)",
+                    "therapeutic_class": "Macrolide Antibiotic",
+                    "used_for": "Used for covering atypical respiratory bacteria (Mycoplasma, Chlamydia pneumoniae, Legionella) that cause stubborn pneumonia and persistent cough.",
                     "dosage": "500 mg",
                     "frequency": "Once daily (1 hour before or 2 hours after meals)",
                     "duration": "3 - 5 days",
                     "route": "Oral tablet",
-                    "instructions": "Covers atypical respiratory pathogens (Mycoplasma, Legionella, Chlamydia pneumoniae).",
-                    "precaution": "Caution with QT prolongation or concomitant antiarrhythmics."
+                    "instructions": "Swallow whole with full glass of water; space antacids at least 2 hours apart.",
+                    "precaution": "Use caution in patients with baseline QT prolongation or concomitant antiarrhythmic drugs."
                 },
                 {
                     "medication_name": "Paracetamol (Acetaminophen)",
+                    "therapeutic_class": "Antipyretic & Non-Opioid Analgesic",
+                    "used_for": "Used for reducing high fever, chills, and sharp pleuritic chest wall pain so the patient can breathe deeply comfortably.",
                     "dosage": "650 mg",
                     "frequency": "Every 6 hours as needed for fever > 38.0°C or pleuritic pain",
                     "duration": "As needed (Max 3000 mg / 24 hours)",
                     "route": "Oral tablet",
-                    "instructions": "Symptomatic relief of fever and thoracic muscular ache.",
-                    "precaution": "Do not exceed maximum daily dose. Avoid alcohol consumption."
+                    "instructions": "Take with water when febrile or experiencing chest wall ache.",
+                    "precaution": "Do not exceed 3000 mg in 24 hours; avoid alcohol or other paracetamol-containing cold medicines."
                 },
                 {
                     "medication_name": "N-Acetylcysteine (Mucolytic)",
+                    "therapeutic_class": "Mucolytic & Expectorant Agent",
+                    "used_for": "Used for breaking down thick, sticky airway mucus plugs so infected sputum clears easily from the lungs.",
                     "dosage": "600 mg effervescent tablet",
                     "frequency": "Once daily dissolved in 200 ml water",
                     "duration": "5 - 7 days",
                     "route": "Oral solution",
-                    "instructions": "Thins thick bronchial mucus secretions for easier expectoration.",
-                    "precaution": "Use with caution in active peptic ulcer disease."
+                    "instructions": "Dissolve completely in room-temperature water and drink immediately.",
+                    "precaution": "Use with caution in active peptic ulcer disease or reactive bronchospasm."
                 },
                 {
                     "medication_name": "Pantoprazole",
+                    "therapeutic_class": "Proton Pump Inhibitor (PPI)",
+                    "used_for": "Used for protecting the stomach lining against acid irritation and gastritis caused by antibiotics and pain medications.",
                     "dosage": "40 mg",
                     "frequency": "Once daily in the morning 30 minutes before breakfast",
                     "duration": "7 days",
                     "route": "Oral tablet",
-                    "instructions": "Gastroprotective prophylaxis during systemic antibiotic and analgesic therapy.",
-                    "precaution": "Take on an empty stomach."
+                    "instructions": "Take whole before the first meal of the day.",
+                    "precaution": "Do not crush or chew enteric-coated tablet."
                 }
             ]
 
@@ -938,22 +948,26 @@ class CDSEngine:
         elif "effusion" in top_label:
             prescriptions = [
                 {
-                    "medication_name": "Targeted Broad-Spectrum Antibiotic",
+                    "medication_name": "Targeted Broad-Spectrum Antibiotic (e.g. Ceftriaxone / Co-Amoxiclav)",
+                    "therapeutic_class": "Broad-Spectrum Systemic Antimicrobial",
+                    "used_for": "Used for eliminating bacterial infection in the lung and pleural space that drives parapneumonic exudative fluid accumulation.",
                     "dosage": "As per microbiological sensitivity",
                     "frequency": "Hospital-directed dosing",
                     "duration": "10 - 14 days",
                     "route": "Oral / IV",
-                    "instructions": "Treats primary source of parapneumonic exudative effusion.",
-                    "precaution": "Guided by pleural fluid cultures."
+                    "instructions": "Initiate promptly once pleural fluid/blood cultures are drawn and adjust based on culture sensitivity.",
+                    "precaution": "Check renal clearance and allergy history prior to IV administration."
                 },
                 {
                     "medication_name": "Paracetamol + Codeine (Mild analgesic)",
+                    "therapeutic_class": "Analgesic Combination",
+                    "used_for": "Used for controlling sharp pleuritic chest pain during deep breathing and preventing shallow breathing/lung collapse.",
                     "dosage": "500mg / 30mg",
                     "frequency": "Every 8 hours as needed",
                     "duration": "3 - 5 days",
                     "route": "Oral",
-                    "instructions": "Relief of pleuritic chest friction pain to allow adequate inspiratory effort.",
-                    "precaution": "Monitor for constipation and sedation."
+                    "instructions": "Take after light food only when pain restricts deep breathing.",
+                    "precaution": "Monitor for drowsiness, constipation, or respiratory depression in elderly patients."
                 }
             ]
             things_to_avoid = [
@@ -1004,13 +1018,15 @@ class CDSEngine:
         elif "nodule" in top_label or "mass" in top_label:
             prescriptions = [
                 {
-                    "medication_name": "Symptomatic Respiratory Support (if cough present)",
-                    "dosage": "As indicated",
-                    "frequency": "As directed",
-                    "duration": "Short term",
-                    "route": "Oral / Inhaler",
-                    "instructions": "Supportive care while formal diagnostic staging is executed.",
-                    "precaution": "Do not delay formal specialist imaging."
+                    "medication_name": "Budesonide / Formoterol (or Symptomatic Bronchodilator)",
+                    "therapeutic_class": "Inhaled Corticosteroid / Bronchodilator (if airway reactivity present)",
+                    "used_for": "Used for relieving persistent dry cough, airway irritation, or mild exertional shortness of breath while diagnostic CT/biopsy staging is completed.",
+                    "dosage": "As clinically indicated",
+                    "frequency": "Twice daily or as directed",
+                    "duration": "Short term pending pulmonology review",
+                    "route": "Inhalation / Oral",
+                    "instructions": "Rinse mouth thoroughly after each inhaled corticosteroid puff to prevent oral thrush.",
+                    "precaution": "Symptom relief only; does not replace PET-CT / tissue biopsy staging."
                 }
             ]
             things_to_avoid = [
@@ -1062,39 +1078,47 @@ class CDSEngine:
             prescriptions = [
                 {
                     "medication_name": "Paracetamol (Acetaminophen)",
+                    "therapeutic_class": "Non-Opioid Analgesic (Bone-Safe First Line)",
+                    "used_for": "Used for relieving acute fracture or dislocation pain without slowing early osteoblast bone-callus remodeling.",
                     "dosage": "650 mg",
                     "frequency": "Every 6 - 8 hours as needed for acute fracture pain",
                     "duration": "5 - 7 days (Max 3000 mg / 24h)",
                     "route": "Oral tablet",
-                    "instructions": "First-line analgesia that does not impair early osteoblastic bone callus healing.",
-                    "precaution": "Do not exceed daily hepatic limit; avoid alcohol."
+                    "instructions": "Take with water after light food for consistent pain control during splinting/casting.",
+                    "precaution": "Do not exceed 3000 mg daily hepatic limit; avoid alcohol."
                 },
                 {
                     "medication_name": "Calcium Carbonate + Vitamin D3 (Cholecalciferol)",
+                    "therapeutic_class": "Bone Mineralization & Osteogenic Supplement",
+                    "used_for": "Used for supplying essential calcium ions and vitamin D3 needed to harden the bridging bone callus and speed fracture union.",
                     "dosage": "500 mg Calcium / 1000 IU Vit D3",
                     "frequency": "Once or twice daily after meals",
                     "duration": "6 - 12 weeks during bone union",
                     "route": "Oral tablet",
-                    "instructions": "Supports bone mineralization and fracture callus consolidation.",
-                    "precaution": "Monitor if history of nephrolithiasis or hypercalcemia."
+                    "instructions": "Take after lunch/dinner to maximize calcium intestinal absorption.",
+                    "precaution": "Monitor serum calcium if patient has prior kidney stones (nephrolithiasis) or hypercalcemia."
                 },
                 {
                     "medication_name": "Trypsin-Chymotrypsin / Serratiopeptidase (Optional Anti-Edema)",
+                    "therapeutic_class": "Proteolytic Anti-Inflammatory & Anti-Edema Enzyme",
+                    "used_for": "Used for shrinking post-traumatic soft-tissue swelling and hematoma tightness around the fractured bone/cast.",
                     "dosage": "10 mg",
                     "frequency": "Twice daily 30 minutes before meals",
                     "duration": "5 days",
                     "route": "Oral tablet",
-                    "instructions": "Reduces post-traumatic soft-tissue edema around fracture site.",
-                    "precaution": "Caution in bleeding disorders or anticoagulant therapy."
+                    "instructions": "Swallow enteric tablet whole before food; do not crush.",
+                    "precaution": "Use caution in bleeding disorders or concurrent blood-thinning therapy."
                 },
                 {
                     "medication_name": "Pantoprazole",
+                    "therapeutic_class": "Proton Pump Inhibitor (PPI)",
+                    "used_for": "Used for preventing gastric acidity and stomach ulcers if short-course NSAIDs are added by the orthopedic surgeon.",
                     "dosage": "40 mg",
-                    "frequency": "Once daily before breakfast (if prescribed short-course NSAIDs)",
+                    "frequency": "Once daily before breakfast",
                     "duration": "7 days",
                     "route": "Oral tablet",
-                    "instructions": "Gastric mucosal protection during analgesic therapy.",
-                    "precaution": "Take 30 minutes prior to morning meal."
+                    "instructions": "Take 30 minutes prior to morning meal on an empty stomach.",
+                    "precaution": "Take consistently before breakfast while on pain medications."
                 }
             ]
             things_to_avoid = [
@@ -1155,25 +1179,111 @@ class CDSEngine:
                 }
             ]
 
+        elif "intracranial" in top_label or "brain" in top_label or "tumor" in top_label or "lesion" in top_label or "edema" in top_label or "stroke" in top_label or "hemorrhage" in top_label:
+            prescriptions = [
+                {
+                    "medication_name": "Dexamethasone (Specialist Neuro-Initiated)",
+                    "therapeutic_class": "Potent Corticosteroid (Cerebral Anti-Edema)",
+                    "used_for": "Used for rapidly reducing peritumoral vasogenic brain swelling (edema) and lowering dangerous intracranial pressure/morning headaches around an intracranial lesion.",
+                    "dosage": "4 mg (or specialist-directed taper)",
+                    "frequency": "Every 6 - 12 hours after neurosurgical evaluation",
+                    "duration": "Short acute stabilization with gradual physician-guided taper",
+                    "route": "Oral / IV",
+                    "instructions": "Take morning/afternoon doses with food to reduce insomnia and gastric irritation; NEVER stop abruptly after multi-day use.",
+                    "precaution": "Withhold until acute intracranial hemorrhage or primary CNS lymphoma biopsy needs are cleared by neurosurgery; monitor blood glucose closely."
+                },
+                {
+                    "medication_name": "Levetiracetam (Keppra)",
+                    "therapeutic_class": "Antiepileptic / Seizure Prophylaxis Agent",
+                    "used_for": "Used for preventing focal or generalized seizures caused by cortical brain irritation from mass effect or surrounding FLAIR edema.",
+                    "dosage": "500 mg",
+                    "frequency": "Twice daily (every 12 hours)",
+                    "duration": "Per neuro-oncology / neurology protocol",
+                    "route": "Oral / IV",
+                    "instructions": "Maintain consistent 12-hourly schedule with or without food; avoid abrupt discontinuation.",
+                    "precaution": "Adjust dose in renal impairment; monitor for mood irritability or excessive somnolence."
+                },
+                {
+                    "medication_name": "Pantoprazole",
+                    "therapeutic_class": "Proton Pump Inhibitor (PPI)",
+                    "used_for": "Used for preventing steroid-induced stomach ulcers and stress gastritis while receiving Dexamethasone therapy.",
+                    "dosage": "40 mg",
+                    "frequency": "Once daily before breakfast",
+                    "duration": "Throughout corticosteroid course",
+                    "route": "Oral tablet",
+                    "instructions": "Swallow whole 30 minutes prior to morning meal.",
+                    "precaution": "Continue daily until corticosteroid taper is complete."
+                }
+            ]
+            things_to_avoid = [
+                "🚫 Driving or Operating Heavy Machinery: Risk of sudden seizures, visual field loss, or altered alertness.",
+                "🚫 Blood-Thinning NSAIDs / Aspirin Without Clearance: Increases risk of intratumoral or intracranial bleeding.",
+                "🚫 Straining (Heavy Lifting, Valsalva, Constipation): Spikes intracranial venous pressure.",
+                "🚫 Alcohol & Sedatives: Lowers seizure threshold and masks neurological deterioration."
+            ]
+            lifestyle_suggestions = [
+                "🛌 Head-of-Bed Elevation (30°): Improves cerebral venous drainage and eases morning pressure headaches.",
+                "📝 Seizure & Vision Symptom Log: Record any focal twitching, speech slurring, or headache timing for neurosurgery.",
+                "💧 Balanced Hydration & Blood Sugar Checks: Essential if corticosteroids are started."
+            ]
+            red_flags = [
+                "🚨 New-onset generalized or focal seizure lasting > 2 minutes.",
+                "🚨 Sudden severe worsening of headache with projectile vomiting or unequal pupils.",
+                "🚨 Acute limb weakness, facial droop, slurred speech, or sudden drowsiness/confusion (Herniation warning)."
+            ]
+            sequential_plan = [
+                {
+                    "step_number": 1,
+                    "phase": "Urgent Neuroimaging Contrast Characterization",
+                    "timeframe": "Hours 0 — 24",
+                    "actions": [
+                        "Obtain urgent MRI Brain with/without IV Gadolinium (T1CE, DWI, Perfusion) to delineate enhancing margins vs. edema.",
+                        "Urgent Neurosurgery & Neurology review for mass effect, midline shift, and steroid/antiepileptic initiation."
+                    ]
+                },
+                {
+                    "step_number": 2,
+                    "phase": "Edema Stabilization & Surgical Planning",
+                    "timeframe": "Days 2 — 7",
+                    "actions": [
+                        "Titrate cerebral edema control and monitor blood glucose/electrolytes closely.",
+                        "Plan stereotactic biopsy or maximal safe neurosurgical resection with molecular markers (IDH, MGMT, 1p/19q)."
+                    ]
+                },
+                {
+                    "step_number": 3,
+                    "phase": "Multidisciplinary Neuro-Oncology Care",
+                    "timeframe": "Weeks 2 — 6",
+                    "actions": [
+                        "Review histopathology at tumor board to guide targeted radiotherapy/chemotherapy if neoplastic.",
+                        "Initiate neuro-rehabilitation (speech, motor, occupational therapy) if focal deficits exist."
+                    ]
+                }
+            ]
+
         elif "cyst" in top_label or "gallstone" in top_label or "cholecyst" in top_label:
             prescriptions = [
                 {
                     "medication_name": "Antispasmodic / Analgesic (Drotaverine / Hyoscine)",
+                    "therapeutic_class": "Smooth-Muscle Antispasmodic",
+                    "used_for": "Used for relaxing painful gallbladder and bile-duct smooth muscle spasms during acute biliary colic episodes.",
                     "dosage": "40 - 80 mg",
                     "frequency": "Three times daily as needed for biliary colic",
                     "duration": "3 - 5 days during acute discomfort",
                     "route": "Oral tablet",
-                    "instructions": "Relieves smooth muscle biliary spasm.",
-                    "precaution": "Contraindicated in glaucoma or severe hepatic impairment."
+                    "instructions": "Take with water when post-meal right upper abdominal cramping occurs.",
+                    "precaution": "Contraindicated in narrow-angle glaucoma, severe hepatic impairment, or urinary retention."
                 },
                 {
-                    "medication_name": "Ursodeoxycholic Acid (UDCA - if non-surgical dissolution candidate)",
+                    "medication_name": "Ursodeoxycholic Acid (UDCA)",
+                    "therapeutic_class": "Bile Acid Litholytic Agent",
+                    "used_for": "Used for lowering cholesterol saturation in bile to gradually dissolve small radiolucent gallstones when surgery is deferred.",
                     "dosage": "300 mg",
                     "frequency": "Twice daily with meals",
                     "duration": "As directed by gastroenterologist (typically 3-6 months)",
                     "route": "Oral capsule",
-                    "instructions": "Helps dissolve small radiolucent cholesterol stones in selected cases.",
-                    "precaution": "Regular liver function test monitoring required."
+                    "instructions": "Take consistently with food and complete scheduled repeat abdominal ultrasounds.",
+                    "precaution": "Regular liver function test monitoring required; ineffective for calcified stones."
                 }
             ]
             things_to_avoid = [
@@ -1217,13 +1327,15 @@ class CDSEngine:
             # Universal clinical safety fallback guidance
             prescriptions = [
                 {
-                    "medication_name": "Symptomatic Supportive Prescription",
+                    "medication_name": "Clinician-Tailored Supportive Therapy",
+                    "therapeutic_class": "Individualized Symptomatic Regimen",
+                    "used_for": "Used for addressing the patient's primary presenting discomfort only after direct physician verification of imaging findings and vitals.",
                     "dosage": "As tailored by physician",
                     "frequency": "Per doctor directions",
                     "duration": "As indicated",
                     "route": "Oral",
                     "instructions": "Undergo comprehensive in-person medical evaluation before beginning new medications.",
-                    "precaution": "Always disclose existing allergies and ongoing drug regimens."
+                    "precaution": "Always disclose existing allergies, renal/hepatic history, and ongoing drug regimens."
                 }
             ]
             things_to_avoid = [

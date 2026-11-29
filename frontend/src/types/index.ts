@@ -73,6 +73,8 @@ export interface UncertaintySummary {
 
 export interface PrescriptionItem {
   medication_name: string;
+  therapeutic_class?: string | null;
+  used_for?: string | null;
   dosage: string;
   frequency: string;
   duration: string;

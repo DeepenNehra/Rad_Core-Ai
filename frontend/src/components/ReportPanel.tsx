@@ -72,33 +72,33 @@ export const ReportPanel: React.FC<ReportPanelProps> = ({
 
   const urgencyBadge =
     {
-      URGENT: 'bg-[#FFE4E1] text-[#292524] border-[#FFB7B2]',
-      INTERMEDIATE: 'bg-[#EFEDF4] text-[#292524] border-stone-200',
-      ROUTINE: 'bg-[#E8EFE8] text-[#292524] border-stone-200',
-    }[report.urgency_level] || 'bg-[#EFEDF4] text-[#292524] border-stone-200';
+      URGENT: 'bg-rose-50 text-rose-800 border-rose-300',
+      INTERMEDIATE: 'bg-amber-50 text-amber-800 border-amber-300',
+      ROUTINE: 'bg-emerald-50 text-emerald-800 border-emerald-300',
+    }[report.urgency_level] || 'bg-teal-50 text-teal-800 border-teal-200';
 
   return (
-    <div className="bg-white rounded-[2rem] border border-stone-200/80 p-6 shadow-soft flex flex-col h-full">
+    <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col h-full">
       {/* Hospital Report Top Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3.5 border-b border-stone-100 mb-4 gap-2">
-        <div className="flex items-center flex-wrap gap-2.5">
-          <div className="w-8 h-8 rounded-2xl bg-[#EFEDF4] flex items-center justify-center text-[#292524]">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3.5 border-b border-slate-200 mb-4 gap-2">
+        <div className="flex items-center flex-wrap gap-2">
+          <div className="w-7 h-7 rounded-lg bg-teal-50 border border-teal-200 flex items-center justify-center text-teal-700">
             <FileText className="w-4 h-4" />
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <span className="text-sm font-semibold text-[#292524]">
-                Structured radiology report
+              <span className="text-sm font-display font-bold text-slate-900">
+                Structured Radiology Report
               </span>
               <span
-                className={`text-[10px] px-2.5 py-0.5 rounded-full border font-semibold tracking-wide ${urgencyBadge}`}
+                className={`text-[10px] px-2.5 py-0.5 rounded-full border font-bold tracking-wide ${urgencyBadge}`}
               >
                 {report.urgency_level}
               </span>
             </div>
             {fullAnalysis && (
-              <p className="text-[11px] text-[#78716C] font-mono">
-                {fullAnalysis.study_id} · {fullAnalysis.modality}
+              <p className="text-[11px] text-slate-500 font-mono">
+                {fullAnalysis.study_id} • {fullAnalysis.modality}
               </p>
             )}
           </div>
@@ -107,11 +107,11 @@ export const ReportPanel: React.FC<ReportPanelProps> = ({
         <div className="flex items-center space-x-1.5 text-xs">
           <button
             onClick={handleCopyReport}
-            className="flex items-center space-x-1 px-3 py-1.5 rounded-full bg-stone-50 hover:bg-stone-100 border border-stone-200 text-[#292524] font-medium transition-colors"
+            className="flex items-center space-x-1 px-2.5 py-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-700 font-medium transition-colors"
             title="Copy Full Report"
           >
             {copied ? (
-              <Check className="w-3.5 h-3.5 text-emerald-700" />
+              <Check className="w-3.5 h-3.5 text-emerald-600" />
             ) : (
               <Copy className="w-3.5 h-3.5" />
             )}
@@ -122,7 +122,7 @@ export const ReportPanel: React.FC<ReportPanelProps> = ({
             <>
               <button
                 onClick={() => downloadReportText(fullAnalysis, signedOffBy)}
-                className="flex items-center space-x-1 px-3 py-1.5 rounded-full bg-stone-50 hover:bg-stone-100 border border-stone-200 text-[#292524] font-medium transition-colors"
+                className="flex items-center space-x-1 px-2.5 py-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-700 font-medium transition-colors"
                 title="Download text report"
               >
                 <Download className="w-3.5 h-3.5" />
@@ -131,10 +131,10 @@ export const ReportPanel: React.FC<ReportPanelProps> = ({
 
               <button
                 onClick={() => printClinicalReport(fullAnalysis, signedOffBy)}
-                className="flex items-center space-x-1 px-3.5 py-1.5 rounded-full bg-[#292524] hover:bg-stone-800 text-[#FDFCF8] font-medium transition-colors shadow-2xs"
+                className="flex items-center space-x-1 px-3 py-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white font-semibold transition-colors shadow-2xs"
                 title="Print or Save Hospital A4 PDF"
               >
-                <Printer className="w-3.5 h-3.5 text-[#FFB7B2]" />
+                <Printer className="w-3.5 h-3.5" />
                 <span>Print / PDF</span>
               </button>
             </>
@@ -145,35 +145,35 @@ export const ReportPanel: React.FC<ReportPanelProps> = ({
       {/* Scrollable Clinical Body */}
       <div className="space-y-4 overflow-y-auto max-h-[510px] pr-1 font-sans text-xs">
         {/* Examination / Technique / Comparison Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 bg-[#FDFCF8] p-4 rounded-3xl border border-stone-200/70">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
           <div>
-            <span className="text-[10px] uppercase font-semibold tracking-wider text-[#78716C] block mb-0.5">
+            <span className="text-[10px] uppercase font-bold tracking-wider text-teal-800 block mb-0.5">
               Examination
             </span>
-            <span className="text-[#292524] font-semibold leading-snug block">
+            <span className="text-slate-900 font-semibold leading-snug block">
               {report.examination}
             </span>
           </div>
           <div>
-            <span className="text-[10px] uppercase font-semibold tracking-wider text-[#78716C] block mb-0.5">
-              Acquisition technique
+            <span className="text-[10px] uppercase font-bold tracking-wider text-teal-800 block mb-0.5">
+              Acquisition Technique
             </span>
-            <span className="text-[#78716C] leading-snug block">{report.technique}</span>
+            <span className="text-slate-700 leading-snug block">{report.technique}</span>
           </div>
           <div>
-            <span className="text-[10px] uppercase font-semibold tracking-wider text-[#78716C] block mb-0.5">
-              Comparison &amp; history
+            <span className="text-[10px] uppercase font-bold tracking-wider text-teal-800 block mb-0.5">
+              Comparison &amp; History
             </span>
-            <span className="text-[#78716C] leading-snug block">{report.comparison}</span>
+            <span className="text-slate-700 leading-snug block">{report.comparison}</span>
           </div>
         </div>
 
         {/* Anatomical Compartment Findings */}
         <div className="space-y-2.5">
           <div className="flex items-center gap-1.5">
-            <ClipboardList className="w-3.5 h-3.5 text-[#e07a73]" />
-            <h4 className="text-[11px] font-semibold uppercase tracking-wider text-[#78716C]">
-              Anatomical findings breakdown
+            <ClipboardList className="w-3.5 h-3.5 text-teal-700" />
+            <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-700">
+              Anatomical Findings Breakdown
             </h4>
           </div>
 
@@ -188,44 +188,54 @@ export const ReportPanel: React.FC<ReportPanelProps> = ({
               return (
                 <div
                   key={sec.title}
-                  className={`rounded-3xl border p-4 ${
+                  className={`rounded-xl border p-3 ${
                     hasCritical
-                      ? 'bg-[#FFE4E1]/55 border-[#FFB7B2]'
+                      ? 'bg-rose-50/70 border-rose-200'
                       : isExcluded
-                      ? 'bg-[#E8EFE8]/70 border-stone-200/70'
+                      ? 'bg-emerald-50/40 border-emerald-200'
                       : isContext
-                      ? 'bg-[#EFEDF4]/80 border-stone-200/70'
+                      ? 'bg-sky-50/50 border-sky-200'
                       : isUnremarkable
-                      ? 'bg-[#FDFCF8] border-stone-200/60'
-                      : 'bg-white border-stone-200/80 shadow-2xs'
+                      ? 'bg-slate-50/60 border-slate-200'
+                      : 'bg-white border-slate-200 shadow-2xs'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2 mb-1">
-                    <span className="text-[11px] font-semibold uppercase tracking-wide text-[#292524]">
+                    <span
+                      className={`text-[11px] font-bold uppercase tracking-wide ${
+                        hasCritical
+                          ? 'text-rose-800'
+                          : isExcluded
+                          ? 'text-emerald-800'
+                          : isContext
+                          ? 'text-sky-800'
+                          : 'text-teal-800'
+                      }`}
+                    >
                       {sec.title}
                     </span>
                     {hasCritical && (
-                      <span className="text-[9px] font-bold uppercase px-2 py-0.5 rounded-full bg-rose-700 text-white">
+                      <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-rose-600 text-white">
                         Critical
                       </span>
                     )}
                   </div>
 
-                  <ul className="space-y-1 text-[#292524] leading-relaxed">
+                  <ul className="space-y-1 text-slate-800 leading-relaxed">
                     {sec.items.map((item, idx) => (
                       <li key={idx} className="flex items-start gap-2">
                         <span
                           className={`mt-1.5 w-1.5 h-1.5 rounded-full flex-shrink-0 ${
                             hasCritical
-                              ? 'bg-rose-700'
+                              ? 'bg-rose-600'
                               : isExcluded
-                              ? 'bg-emerald-700'
+                              ? 'bg-emerald-600'
                               : isUnremarkable
-                              ? 'bg-stone-400'
-                              : 'bg-[#FFB7B2]'
+                              ? 'bg-slate-400'
+                              : 'bg-teal-600'
                           }`}
                         />
-                        <span className={isUnremarkable ? 'text-[#78716C]' : 'text-[#292524]'}>
+                        <span className={isUnremarkable ? 'text-slate-500' : 'text-slate-800'}>
                           {item}
                         </span>
                       </li>
@@ -239,13 +249,13 @@ export const ReportPanel: React.FC<ReportPanelProps> = ({
 
         {/* Diagnostic Impression Callout */}
         <div className="space-y-1.5">
-          <h4 className="text-[11px] font-semibold uppercase tracking-wider text-[#78716C] flex items-center gap-1.5">
-            <ShieldCheck className="w-3.5 h-3.5 text-[#292524]" />
-            <span>Diagnostic impression &amp; clinical correlation</span>
+          <h4 className="text-[11px] font-bold uppercase tracking-wider text-amber-800 flex items-center gap-1.5">
+            <ShieldCheck className="w-3.5 h-3.5 text-amber-700" />
+            <span>Diagnostic Impression &amp; Clinical Correlation</span>
           </h4>
-          <div className="p-4 bg-[#FFE4E1]/40 rounded-3xl border border-[#FFB7B2]/70 space-y-1.5">
+          <div className="p-3.5 bg-amber-50/80 rounded-xl border border-amber-200 space-y-1.5">
             {impressionLines.map((line, i) => (
-              <p key={i} className="text-[#292524] font-medium leading-relaxed">
+              <p key={i} className="text-slate-900 font-medium leading-relaxed">
                 {line}
               </p>
             ))}
@@ -254,22 +264,22 @@ export const ReportPanel: React.FC<ReportPanelProps> = ({
 
         {/* Sign-Off Status */}
         {signedOffBy ? (
-          <div className="p-3.5 bg-[#E8EFE8] border border-stone-200/70 rounded-3xl text-[11px] text-[#292524] font-medium flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-emerald-700 flex-shrink-0" />
+          <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-[11px] text-emerald-900 font-medium flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0" />
             <span>
-              Digitally verified &amp; signed off by: <strong>{signedOffBy}</strong>
+              Digitally Verified &amp; Signed Off by: <strong>{signedOffBy}</strong>
             </span>
           </div>
         ) : (
-          <div className="p-3 bg-[#FDFCF8] border border-stone-200/70 rounded-3xl text-[11px] text-[#78716C] flex items-center justify-between gap-2">
+          <div className="p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[11px] text-slate-600 flex items-center justify-between gap-2">
             <span>Awaiting attending clinician review &amp; digital sign-off.</span>
-            <span className="font-mono text-[10px] text-[#292524] font-semibold">UNSIGNED DRAFT</span>
+            <span className="font-mono text-[10px] text-amber-700 font-semibold">UNSIGNED DRAFT</span>
           </div>
         )}
 
         {/* Legal Disclaimer */}
-        <div className="p-3.5 bg-[#FDFCF8] border border-stone-200/70 rounded-3xl text-[11px] text-[#78716C] flex items-start space-x-2">
-          <AlertTriangle className="w-4 h-4 text-[#e07a73] flex-shrink-0 mt-0.5" />
+        <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl text-[11px] text-slate-600 flex items-start space-x-2">
+          <AlertTriangle className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
           <p className="leading-tight">{report.disclaimer}</p>
         </div>
       </div>

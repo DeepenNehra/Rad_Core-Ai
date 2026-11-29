@@ -198,6 +198,7 @@ class ReportGenerator:
         def _format_finding_line(f: dict) -> str:
             label = f.get("label", "Abnormality")
             confidence = float(f.get("confidence", 0.0))
+            uncertainty = float(f.get("uncertainty", 0.0))
             severity = f.get("severity", "")
             description = f.get("evidence_text") or f.get("description", "")
             is_critical = f.get("is_critical", False)
@@ -209,13 +210,14 @@ class ReportGenerator:
                 sentence += f" involving the {location}"
             if severity:
                 sentence += f" [Severity: {severity}]"
-            sentence += f" — Calibrated AI Confidence: {confidence * 100:.1f}%"
+            sentence += f" — AI Confidence: {confidence * 100:.1f}% (Uncertainty: {uncertainty * 100:.1f}%)"
             if bbox and all(k in bbox for k in ("x", "y", "width", "height")):
-                sentence += f" (Localized ROI: {bbox['width']}×{bbox['height']} px at [{bbox['x']}, {bbox['y']}])"
+                area_px = int(bbox["width"]) * int(bbox["height"])
+                sentence += f" | Spatial ROI: {bbox['width']}×{bbox['height']} px ({area_px:,} px²) at [{bbox['x']}, {bbox['y']}]"
             if description:
-                sentence += f". Radiologic Feature: {str(description).rstrip('.')}."
+                sentence += f". Morphological Evidence: {str(description).rstrip('.')}."
             if is_critical:
-                sentence += " [CRITICAL FINDING — URGENT PHYSICIAN REVIEW REQUIRED]"
+                sentence += " [CRITICAL FINDING — URGENT PHYSICIAN REVIEW & ESCALATION REQUIRED]"
             return sentence
 
         for section in sections:
@@ -227,7 +229,7 @@ class ReportGenerator:
                 lines = [f"{section}:"] + [_format_finding_line(f) for f in section_findings]
                 paragraphs.append("\n".join(lines))
             else:
-                paragraphs.append(f"{section}:\n  — Unremarkable; no acute focal abnormality identified in this compartment.")
+                paragraphs.append(f"{section}:\n  — Unremarkable; no acute focal abnormality or structural distortion identified in this compartment.")
 
         unassigned = [f for f in findings if id(f) not in assigned_keys]
         if unassigned:
@@ -235,11 +237,10 @@ class ReportGenerator:
             paragraphs.append("\n".join(lines))
 
         if ruled_out:
-            ruled_text = "; ".join(ruled_out)
-            paragraphs.append(
-                f"Actively Assessed & Pertinent Negatives:\n"
-                f"  — Excluded / within normal limits: {ruled_text}."
-            )
+            ruled_lines = ["Actively Assessed & Pertinent Negatives:"] + [
+                f"  — {item.rstrip('.')}" for item in ruled_out
+            ]
+            paragraphs.append("\n".join(ruled_lines))
 
         return "\n\n".join(paragraphs)
 

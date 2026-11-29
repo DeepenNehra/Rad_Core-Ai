@@ -15,21 +15,11 @@ const RequireAuth: React.FC<{ children: React.ReactElement }> = ({ children }) =
   return children;
 };
 
-const GRAIN_SVG_URI = `url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E")`;
-
 export const App: React.FC = () => {
   return (
     <AuthProvider>
-      <div className="min-h-screen bg-[#FDFCF8] text-[#292524] flex flex-col font-sans antialiased overflow-x-hidden relative">
-        {/* Global Analog Paper Grain Overlay (0.35 opacity, overlay blend) */}
-        <div
-          aria-hidden="true"
-          className="fixed inset-0 z-50 pointer-events-none opacity-35 mix-blend-overlay"
-          style={{ backgroundImage: GRAIN_SVG_URI }}
-        />
-
+      <div className="min-h-screen bg-clinical-canvas text-slate-900 flex flex-col font-sans antialiased overflow-x-hidden">
         <Header />
-
         <main className="flex-1">
           <Routes>
             <Route path="/" element={<LandingPage />} />
@@ -52,16 +42,14 @@ export const App: React.FC = () => {
             <Route path="*" element={<LandingPage />} />
           </Routes>
         </main>
-
         <AuthModal />
-
-        <footer className="border-t border-stone-200/70 py-8 px-6 text-center text-xs text-[#78716C] bg-[#FDFCF8]">
-          <p className="font-medium text-[#292524]">
-            Medivista — Multimodal clinical imaging copilot crafted for calm, accurate care
+        <footer className="border-t border-slate-200 py-5 px-6 text-center text-xs text-slate-500 bg-white">
+          <p className="font-medium text-slate-600">
+            MEDIVISTA AI — Multimodal Clinical Imaging Copilot • Academic &amp; Research Decision Support
           </p>
-          <p className="text-[11px] text-[#78716C] mt-1">
-            Clinical notice: Not an autonomous diagnostic device. Every finding requires licensed
-            physician verification.
+          <p className="text-[11px] text-amber-700 mt-1">
+            Mandatory clinical disclaimer: Not an autonomous diagnostic device. All AI findings must
+            be verified and co-signed by a licensed clinician.
           </p>
         </footer>
       </div>
