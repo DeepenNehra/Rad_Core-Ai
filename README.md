@@ -1,141 +1,125 @@
-# MEDIVISTA AI — Multimodal Medical Imaging AI Copilot
+# MEDIVISTA AI — Multimodal Medical Imaging & Clinical Decision Support
 
-**Multimodal Medical Imaging AI Copilot for Grounded Analysis, Report Generation and Clinical Decision Support**  
-*Academic & Educational Research Prototype (X-Ray, CT, MRI, Ultrasound)*
+<p align="center">
+  <strong>Evidence-Grounded Radiology Copilot for All-Body X-Ray, 3D MRI (.nii), CT &amp; Ultrasound</strong><br/>
+  <em>8-Stage Traceable AI Evidence Chain · Real 3D Anatomical Viewer · Comprehensive ACR Reports &amp; Draft Rx</em>
+</p>
 
----
-
-## 1. Project Overview
-
-MEDIVISTA AI is a modular, research-oriented medical imaging interpretation platform designed to assist qualified healthcare professionals and researchers. The system implements a fully traceable **AI Evidence Chain**:
-
-$$\text{Image} \longrightarrow \text{Finding} \longrightarrow \text{Anatomical Location} \longrightarrow \text{Measurement} \longrightarrow \text{Structured Finding} \longrightarrow \text{Report Statement} \longrightarrow \text{Clinical Evidence} \longrightarrow \text{Clinical Decision Support}$$
-
----
-
-## 2. Multi-Modality Vision Models (Microsoft Foundation Stack)
-
-The platform supports 4 cornerstone imaging modalities covering **44 clinical pathologies**:
-
-| Modality | Foundation Model Backbone | Pathologies Covered | Key Clinical Detections |
-| :---: | :---: | :---: | :--- |
-| **X-Ray** | `microsoft/BiomedVLP-BioViL-T` | **14 Pathologies** | Consolidation, Pleural Effusion, Cardiomegaly, Pneumothorax, Pulmonary Edema, Atelectasis |
-| **CT Scan** | `microsoft/BiomedCLIP` | **10 Pathologies** | Pulmonary Nodule, Ground-Glass Opacity (GGO), Intracranial Hemorrhage, Pulmonary Embolism |
-| **MRI** | `microsoft/BiomedCLIP` | **10 Pathologies** | Brain Tumor/Neoplasm, Vasogenic Edema, Acute Ischemic Stroke, L4-L5 Disc Herniation |
-| **Ultrasound** | `microsoft/BiomedCLIP` | **10 Pathologies** | Simple Hepatic/Renal Cysts, Gallstones (Cholelithiasis), Acute Cholecystitis, Free Fluid (Ascites) |
+<p align="center">
+  <img alt="FastAPI" src="https://img.shields.io/badge/Backend-FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white" />
+  <img alt="React" src="https://img.shields.io/badge/Frontend-React%2018%20%2B%20TypeScript-292524?style=flat-square&logo=react&logoColor=FFB7B2" />
+  <img alt="Three.js" src="https://img.shields.io/badge/3D%20Viewer-Three.js%20GLB-FFB7B2?style=flat-square" />
+  <img alt="Microsoft BiomedCLIP" src="https://img.shields.io/badge/Vision--Language-BioViL--T%20%26%20BiomedCLIP-0f766e?style=flat-square" />
+  <img alt="PostgreSQL" src="https://img.shields.io/badge/Database-PostgreSQL%20%2F%20SQLite-336791?style=flat-square&logo=postgresql&logoColor=white" />
+</p>
 
 ---
 
-## 3. Repository Architecture
+## System Architecture
+
+![MEDIVISTA AI System Flow](Medivista_AI_System_Flow.png)
+
+Every uploaded scan executes a deterministic **8-Stage Traceable Evidence Chain**:
+
+```text
+1. Ingestion & Auto-Slicing (DICOM / NIfTI .nii / NRRD / 16-bit TIFF / Raster)
+   └─▶ 2. Radiometric Windowing & Polarity Calibration
+       └─▶ 3. Vision-Language Pathology Screening (52+ Pathologies)
+           └─▶ 4. Epistemic Uncertainty Gate (Abstains < 50% Confidence)
+               └─▶ 5. Spatial Bounding-Box & Salience Heatmap Grounding
+                   └─▶ 6. Structured ACR-Style Radiology Report
+                       └─▶ 7. Evidence-Grounded CDS, Draft Rx ("Used For") & Phased Recovery
+                           └─▶ 8. JWT-Protected Audit Persistence & Physician Sign-Off
+```
+
+---
+
+## Key Capabilities
+
+| Area | Highlights |
+| :--- | :--- |
+| **Multimodal Coverage (52+ Pathologies)** | **Chest X-Ray** (`BioViL-T`), **All-Body Bone & Fracture X-Ray** (arm, wrist, leg, knee, spine, ribs via `BiomedCLIP` + cortical gradient tracing), **CT Scan**, **MRI Scan**, and **Ultrasound**. |
+| **Volumetric & Clinical File Formats** | Native zero-dependency parser for **3D NIfTI (`.nii`, `.nii.gz`)** (e.g., BraTS FLAIR/T1/T2 with peak lesion key-slice selection & voxel metadata), **NRRD (`.nrrd`)**, **Single & Multi-Frame DICOM (`.dcm`, `.dicom`, `.ima`)**, **16-bit TIFF (`.tif`, `.tiff`)**, and **PNG / JPG / WebP / BMP**. |
+| **Detailed 7-Section Reports & Rx** | Organ-by-organ anatomical breakdown, modality-accurate regions & impressions, calibrated confidence metrics, and **Physician-Reviewable Rx** listing each medicine's **Therapeutic Class**, explicit **Used For (Clinical Purpose)**, dosage, instructions, precautions, avoidance triggers, and 4-phase care milestones—exportable to `.txt` and hospital **A4 PDF** with embedded AI scan overlays. |
+| **Protected Clinician Portal & 3D UI** | Warm tactile *"Softly"* clinical interface featuring an interactive **Three.js GLB 3D Anatomical Viewer** (Full Human Skeleton, Heart & Vessels, Brain Atlas), 30-day JWT + bcrypt authentication, and strictly locked `/workstation` and `/history` routes. |
+| **Full ML Cloud Deployment Stack** | Includes lightweight Render deployment (`backend/Dockerfile`) and full PyTorch + Microsoft `BiomedCLIP` Docker Compose stack for **Vultr / Ubuntu** (`docker-compose.vultr.yml` + `Caddyfile` HTTPS + PostgreSQL). |
+
+---
+
+## Repository Structure
 
 ```text
 MEDIVISTA-AI/
 ├── backend/
-│   ├── main.py                          # FastAPI application entrypoint & SQLite startup
-│   ├── requirements.txt                 # Python dependencies
+│   ├── main.py                          # FastAPI entrypoint, CORS & startup DB migration
+│   ├── Dockerfile                       # Lean cloud Dockerfile (512MB-compatible)
+│   ├── Dockerfile.ml                    # Full PyTorch + BiomedCLIP ML Dockerfile (Vultr)
+│   ├── requirements.deploy.txt          # Lean API dependencies
+│   ├── requirements.ml.txt              # Full vision-language dependencies
 │   └── app/
-│       ├── api/
-│       │   └── routes.py                # REST endpoints (/analyze, /health, /modalities, /history)
-│       ├── core/
-│       │   └── config.py                # Global settings, confidence thresholds, CORS
-│       ├── database/
-│       │   ├── models.py                # SQLAlchemy ORM models (StudyRecord)
-│       │   └── session.py               # SQLite session manager and queries
-│       ├── ml/                          # Core AI pipeline:
-│       │   ├── preprocessing.py         # DICOM (.dcm) & image ingestion + auto-extraction
-│       │   ├── abnormality_detector.py  # 44-disease multimodal vision detector
-│       │   ├── uncertainty.py           # Epistemic safety gate & abstention filter
-│       │   ├── grounding.py             # Spatial bounding box & heatmap engine
-│       │   ├── report_generator.py      # Structured Findings & Impression generator
-│       │   └── cds.py                   # Clinical Decision Support (ATS/IDSA guidelines)
-│       ├── schemas/
-│       │   └── study.py                 # Pydantic data schemas (StudyAnalysisResponse)
-│       └── services/
-│           └── analysis_pipeline.py     # Master 8-stage AI Evidence Chain orchestrator
-├── frontend/                            # Doctor Workstation UI (React 18 + Vite + TypeScript + Tailwind)
-│   ├── src/
-│   │   ├── api/client.ts                # Axios backend API client
-│   │   ├── components/
-│   │   │   ├── Header.tsx               # Status bar and navigation
-│   │   │   ├── UploadPanel.tsx          # DICOM/raster upload with clinical metadata
-│   │   │   ├── ImageViewer.tsx          # Grounded scan viewer with bounding boxes & heatmaps
-│   │   │   ├── FindingsPanel.tsx        # Structured findings, ruled-out conditions & safety gate
-│   │   │   ├── ReportPanel.tsx          # Copyable structured radiology report
-│   │   │   ├── CDSPanel.tsx             # Evidence-grounded differential diagnoses & guidelines
-│   │   │   └── EvidenceChain.tsx        # Traceable 8-step AI reasoning timeline
-│   │   ├── pages/
-│   │   │   ├── HomePage.tsx             # Main workstation interface
-│   │   │   └── HistoryPage.tsx          # Persisted SQLite case audit history
-│   │   ├── types/index.ts               # TypeScript data contracts
-│   │   ├── App.tsx                      # Router and application shell
-│   │   └── main.tsx                     # React entrypoint
-│   └── dist/                            # Optimized production build bundle
-├── tests/
-│   ├── test_detector.py                 # Multimodal knowledge base verification
-│   ├── test_pipeline.py                 # End-to-end pipeline integration tests
-│   └── test_api.py                      # FastAPI route integration tests
+│       ├── api/routes.py                # Auth, /analyze, /health, /modalities, /history, sign-off
+│       ├── core/                        # Config (30-day JWT) & bcrypt password security
+│       ├── database/                    # SQLAlchemy ORM & auto-migrating SQLite/PostgreSQL session
+│       ├── ml/                          # Preprocessing (.nii/.dcm/.nrrd), detector, uncertainty, grounding, report, CDS
+│       ├── schemas/                     # Pydantic contracts (including PrescriptionItem therapeutic_class & used_for)
+│       └── services/                    # 8-stage pipeline orchestrator
+├── frontend/
+│   ├── public/models/                   # Real anatomical 3D .glb meshes (skeleton, heart, brain)
+│   ├── public/draco/                    # Bundled Three.js Draco mesh decoders
+│   └── src/
+│       ├── api/client.ts                # Axios client with Bearer JWT attachment
+│       ├── components/                  # Header, Medical3DViewer, AuthModal, UploadPanel, ImageViewer, FindingsPanel, ReportPanel, CDSPanel, PatientGuidancePanel, EvidenceChain
+│       ├── pages/                       # LandingPage (/), HomePage (/workstation), HistoryPage (/history)
+│       ├── utils/reportDownloader.ts    # 7-section A4 Printable PDF (with scan overlays & Rx Used For) + TXT export
+│       └── App.tsx                      # RequireAuth route guards & global analog grain overlay
+├── tests/                               # API, detector & end-to-end pipeline verification suite
+├── data/sample_images/                  # Sample chest X-ray & brain MRI scans
+├── docker-compose.vultr.yml             # Vultr production stack (Postgres 16 + BiomedCLIP + Caddy HTTPS)
+├── Caddyfile                            # Automatic TLS reverse proxy
+├── VULTR_DEPLOY.md                      # Step-by-step Vultr 4GB/8GB deployment guide
+├── DEPLOYMENT.md                        # Render / Railway / Vercel setup notes
 └── README.md
 ```
 
 ---
 
-## 4. Quickstart Guide
+## Quickstart (Local Development)
 
 ### Prerequisites
-* Python 3.10+
-* Node.js 18+ and npm
+- **Python 3.10+**
+- **Node.js 18+** and **npm**
 
----
-
-### Step 1: Start Backend (FastAPI)
+### 1. Start Backend (FastAPI)
 
 ```bash
-# Navigate to backend directory
 cd backend
-
-# Install Python requirements
-pip install -r requirements.txt
-
-# Start the API server on port 8000
-python main.py
+pip install -r requirements.deploy.txt
+uvicorn main:app --reload --port 8000
 ```
-* Interactive API Documentation (Swagger): `http://localhost:8000/docs`
-* Health Endpoint: `http://localhost:8000/api/v1/health`
 
----
+- Swagger API Docs: `http://localhost:8000/docs`
+- Health Check: `http://localhost:8000/api/v1/health`
 
-### Step 2: Start Frontend (Doctor Workstation UI)
+### 2. Start Frontend (Vite + React)
 
 ```bash
-# Open a new terminal and navigate to frontend directory
 cd frontend
-
-# Install npm dependencies (if not already installed)
 npm install
-
-# Start Vite development server
 npm run dev
 ```
-* Open in browser: `http://localhost:3000`
+
+- Web Portal: `http://localhost:3000`
+- Demo Clinician Account: `dr.nehra` / `doctor123` (or register any new clinician account via Sign Up)
 
 ---
 
-### Step 3: Run Test Suite
+## Cloud Deployment
 
-```bash
-# Run pipeline integration test
-python tests/test_pipeline.py
-
-# Run detector test
-python tests/test_detector.py
-
-# Run API endpoint test
-python tests/test_api.py
-```
+- **Recommended Full ML + Persistent Postgres (Vultr + Vercel):** Follow [VULTR_DEPLOY.md](VULTR_DEPLOY.md) to run `docker compose -f docker-compose.vultr.yml up -d --build` with `BiomedCLIP` active 24/7 and connect your Vercel frontend via `VITE_API_BASE_URL`.
+- **Managed Blueprints (Render / Railway):** See [DEPLOYMENT.md](DEPLOYMENT.md).
 
 ---
 
-## 5. Safety Disclaimer & Ethical Boundaries
+## Clinical Safety Disclaimer
 
-**Educational & Academic Research Prototype:**  
-MEDIVISTA AI is designed solely for educational research and investigational analysis. It does **not** provide autonomous medical diagnosis, clinical prescribing, or independent treatment directives. All AI-generated outputs require mandatory verification and sign-off by a licensed physician.
+> **Research & Clinical Decision Support Prototype:** MEDIVISTA AI is not an autonomous diagnostic device. All confidence scores, spatial localizations, radiology drafts, and prescription suggestions pass through an epistemic uncertainty gate and **require mandatory review and sign-off by a licensed clinician** before any medical decision or treatment.
