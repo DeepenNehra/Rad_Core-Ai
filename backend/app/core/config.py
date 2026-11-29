@@ -24,7 +24,7 @@ class Settings:
     Core Configuration Settings for MEDIVISTA AI (PRD Section 19 & 20).
     """
     # 1. Project Information
-    PROJECT_NAME: str = "MEDIVISTA AI"
+    PROJECT_NAME: str = "Medivista Clinical"
     PROJECT_DESCRIPTION: str = (
         "Multimodal Medical Imaging AI Copilot for Grounded Analysis, "
         "Report Generation and Clinical Decision Support"

@@ -44,8 +44,8 @@ export const downloadReportText = (data: StudyAnalysisResponse, signedOffBy?: st
   const signer = signedOffBy || data.signed_off_by;
 
   let content = `================================================================================
-                    MEDIVISTA AI — COMPREHENSIVE CLINICAL REPORT
-                    Multimodal Medical Imaging AI Copilot
+                  MEDIVISTA CLINICAL — COMPREHENSIVE CLINICAL REPORT
+                  Multimodal Medical Imaging Copilot
 ================================================================================
 
 STUDY INFORMATION:
@@ -273,7 +273,7 @@ export const printClinicalReport = (data: StudyAnalysisResponse, signedOffBy?: s
 <body>
   <div class="header">
     <div>
-      <div class="logo">MEDIVISTA<span style="color:#e07a73;">.AI</span> <span style="font-size: 9.5pt; color: #57534e; font-weight: 500;">| Comprehensive Diagnostic &amp; Rx Report</span></div>
+      <div class="logo">MEDIVISTA <span style="color:#e07a73;">CLINICAL</span> <span style="font-size: 9.5pt; color: #57534e; font-weight: 500;">| Comprehensive Diagnostic &amp; Rx Report</span></div>
       <div class="sublogo">Evidence-Grounded Clinical Imaging Copilot (BioViL-T &amp; BiomedCLIP) • 8-Stage Audit Pipeline</div>
     </div>
     <div>

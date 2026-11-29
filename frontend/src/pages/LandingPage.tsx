@@ -62,7 +62,7 @@ const FAQS = [
     a: 'You can upload 3D volumetric NIfTI scans (.nii and .nii.gz), NRRD volumes (.nrrd), hospital DICOM studies (.dcm, .dicom, .ima single or multi-frame), 16-bit TIFF radiographs, and standard PNG, JPG, or WebP exports.',
   },
   {
-    q: 'Does Medivista diagnose patients autonomously without a doctor?',
+    q: 'Does Medivista Clinical diagnose patients autonomously without a doctor?',
     a: 'Never. Every finding passes through a calibrated 50% uncertainty abstention gate, displays auditable bounding-box coordinates, and enforces attending physician verification before sign-off.',
   },
   {

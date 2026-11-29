@@ -277,7 +277,7 @@ async def health_check() -> Dict[str, Any]:
     )
     return {
         "status": "healthy",
-        "service": "MEDIVISTA AI Copilot Backend",
+        "service": "Medivista Clinical Backend",
         "version": getattr(settings, "VERSION", "1.1.0"),
         "active_backbone": (
             "Microsoft-BiomedCLIP-Real-ZeroShot + BioViL-T"

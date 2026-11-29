@@ -57,7 +57,7 @@ export const App: React.FC = () => {
 
         <footer className="border-t border-stone-200/70 py-8 px-6 text-center text-xs text-[#78716C] bg-[#FDFCF8]">
           <p className="font-medium text-[#292524]">
-            Medivista — Multimodal clinical imaging copilot crafted for calm, accurate care
+            Medivista Clinical — Multimodal clinical imaging copilot crafted for calm, accurate care
           </p>
           <p className="text-[11px] text-[#78716C] mt-1">
             Clinical notice: Not an autonomous diagnostic device. Every finding requires licensed

@@ -1,4 +1,4 @@
-# MEDIVISTA AI — Multimodal Medical Imaging & Clinical Decision Support
+# Medivista Clinical — Multimodal Medical Imaging & Decision Support
 
 <p align="center">
   <strong>Evidence-Grounded Radiology Copilot for All-Body X-Ray, 3D MRI (.nii), CT &amp; Ultrasound</strong><br/>

@@ -64,7 +64,7 @@ export const ReportPanel: React.FC<ReportPanelProps> = ({
   );
 
   const handleCopyReport = () => {
-    const fullText = `MEDIVISTA AI RADIOLOGY REPORT\n============================\nSTUDY ID: ${fullAnalysis?.study_id || 'N/A'} | MODALITY: ${fullAnalysis?.modality || 'N/A'}\nEXAMINATION: ${report.examination}\nTECHNIQUE: ${report.technique}\nCOMPARISON: ${report.comparison}\n\nFINDINGS:\n${report.findings}\n\nIMPRESSION:\n${report.impression}\n\nURGENCY LEVEL: ${report.urgency_level}\n\nDISCLAIMER:\n${report.disclaimer}`;
+    const fullText = `MEDIVISTA CLINICAL RADIOLOGY REPORT\n===================================\nSTUDY ID: ${fullAnalysis?.study_id || 'N/A'} | MODALITY: ${fullAnalysis?.modality || 'N/A'}\nEXAMINATION: ${report.examination}\nTECHNIQUE: ${report.technique}\nCOMPARISON: ${report.comparison}\n\nFINDINGS:\n${report.findings}\n\nIMPRESSION:\n${report.impression}\n\nURGENCY LEVEL: ${report.urgency_level}\n\nDISCLAIMER:\n${report.disclaimer}`;
     navigator.clipboard.writeText(fullText);
     setCopied(true);
     setTimeout(() => setCopied(false), 2500);
