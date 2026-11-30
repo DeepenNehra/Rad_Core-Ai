@@ -9,8 +9,16 @@ import {
   X,
 } from 'lucide-react';
 
+import {
+  buildFourMriSlicePanels,
+  detectMriSequenceTag,
+  isNiftiFile,
+  MriSlicePanel,
+  sequencePriority,
+} from '../utils/niftiMultiSlice';
+
 interface UploadPanelProps {
-  onAnalyze: (formData: FormData) => void;
+  onAnalyze: (formData: FormData, mriPanels?: MriSlicePanel[]) => void;
   isLoading: boolean;
   selectedModality?: string;
   onModalityChange?: (modality: string) => void;
@@ -85,6 +93,9 @@ export const UploadPanel: React.FC<UploadPanelProps> = ({
   onModalityChange,
 }) => {
   const [file, setFile] = useState<File | null>(null);
+  const [mriVolumeFiles, setMriVolumeFiles] = useState<File[]>([]);
+  const [mriPanels, setMriPanels] = useState<MriSlicePanel[]>([]);
+  const [isExtractingSlices, setIsExtractingSlices] = useState<boolean>(false);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [modality, setModality] = useState<string>(selectedModality || 'X-Ray');
   const [patientId, setPatientId] = useState<string>('PT-2026-8914');
@@ -149,21 +160,47 @@ export const UploadPanel: React.FC<UploadPanelProps> = ({
 
   const handleDragLeave = () => setIsDragOver(false);
 
+  const handleIncomingFiles = async (fileList: FileList) => {
+    const picked = Array.from(fileList);
+    if (picked.length === 0) return;
+
+    const niftis = picked.filter(isNiftiFile).sort((a, b) => sequencePriority(a.name) - sequencePriority(b.name));
+    if (niftis.length > 0) {
+      const primary = niftis[0];
+      setFile(primary);
+      setMriVolumeFiles(niftis);
+      autoRouteModalityFromFile(primary);
+      setIsExtractingSlices(true);
+      try {
+        const panels = await buildFourMriSlicePanels(niftis);
+        setMriPanels(panels);
+      } catch (err) {
+        console.warn('Could not extract local NIfTI multi-slice preview:', err);
+        setMriPanels([]);
+      } finally {
+        setIsExtractingSlices(false);
+      }
+      return;
+    }
+
+    const first = picked[0];
+    setFile(first);
+    setMriVolumeFiles([]);
+    setMriPanels([]);
+    autoRouteModalityFromFile(first);
+  };
+
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();
     setIsDragOver(false);
-    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-      const f = e.dataTransfer.files[0];
-      setFile(f);
-      autoRouteModalityFromFile(f);
+    if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+      void handleIncomingFiles(e.dataTransfer.files);
     }
   };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files[0]) {
-      const f = e.target.files[0];
-      setFile(f);
-      autoRouteModalityFromFile(f);
+    if (e.target.files && e.target.files.length > 0) {
+      void handleIncomingFiles(e.target.files);
     }
   };
 
@@ -177,10 +214,14 @@ export const UploadPanel: React.FC<UploadPanelProps> = ({
     formData.append('patient_id', patientId || 'PT-UNKNOWN');
     if (age) formData.append('age', age);
     if (gender) formData.append('gender', gender);
-    if (symptoms) formData.append('symptoms', symptoms);
+    const seqNote =
+      mriVolumeFiles.length > 1
+        ? ` [Sequences loaded: ${mriVolumeFiles.map((f) => detectMriSequenceTag(f.name)).join(', ')}]`
+        : '';
+    if (symptoms) formData.append('symptoms', `${symptoms}${seqNote}`);
     if (clinicalHistory) formData.append('clinical_history', clinicalHistory);
 
-    onAnalyze(formData);
+    onAnalyze(formData, mriPanels.length > 0 ? mriPanels : undefined);
   };
 
   return (
@@ -246,49 +287,84 @@ export const UploadPanel: React.FC<UploadPanelProps> = ({
           <input
             ref={fileInputRef}
             type="file"
+            multiple
             accept=".dcm,.dicom,.ima,.nii,.nii.gz,.nrrd,.png,.jpg,.jpeg,.tif,.tiff,.webp,.bmp"
             onChange={handleFileChange}
             className="hidden"
           />
 
           {file ? (
-            <div className="flex items-center justify-between gap-3 text-left">
-              <div className="flex items-center gap-3 min-w-0">
-                {previewUrl ? (
-                  <img
-                    src={previewUrl}
-                    alt="Scan preview"
-                    className="w-14 h-14 rounded-2xl object-cover border border-stone-200 bg-black flex-shrink-0"
-                  />
-                ) : (
-                  <div className="w-12 h-12 rounded-2xl bg-[#E8EFE8] border border-emerald-200 flex items-center justify-center text-emerald-700 flex-shrink-0">
-                    <FileCheck2 className="w-6 h-6" />
+            <div className="space-y-3 text-left">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  {previewUrl ? (
+                    <img
+                      src={previewUrl}
+                      alt="Scan preview"
+                      className="w-14 h-14 rounded-2xl object-cover border border-stone-200 bg-black flex-shrink-0"
+                    />
+                  ) : (
+                    <div className="w-12 h-12 rounded-2xl bg-[#E8EFE8] border border-emerald-200 flex items-center justify-center text-emerald-700 flex-shrink-0">
+                      <FileCheck2 className="w-6 h-6" />
+                    </div>
+                  )}
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-[#292524] truncate">
+                      {mriVolumeFiles.length > 1
+                        ? `${mriVolumeFiles.length} MRI sequences loaded (${mriVolumeFiles
+                            .map((f) => detectMriSequenceTag(f.name))
+                            .join(', ')})`
+                        : file.name}
+                    </p>
+                    <p className="text-[11px] text-[#78716C] tabular-nums">
+                      {(file.size / 1024 / 1024 >= 1
+                        ? `${(file.size / (1024 * 1024)).toFixed(2)} MB`
+                        : `${(file.size / 1024).toFixed(1)} KB`)}{' '}
+                      ·{' '}
+                      {isExtractingSlices
+                        ? 'Extracting 4 side-by-side MRI views...'
+                        : mriPanels.length >= 4
+                        ? '4 side-by-side MRI slices ready'
+                        : /\.(nii|nii\.gz|nrrd)$/i.test(file.name)
+                        ? '3D Volume (Auto Key-Slice)'
+                        : 'Ready for inference'}
+                    </p>
                   </div>
-                )}
-                <div className="min-w-0">
-                  <p className="text-xs font-semibold text-[#292524] truncate">{file.name}</p>
-                  <p className="text-[11px] text-[#78716C] tabular-nums">
-                    {(file.size / 1024 / 1024 >= 1
-                      ? `${(file.size / (1024 * 1024)).toFixed(2)} MB`
-                      : `${(file.size / 1024).toFixed(1)} KB`)}{' '}
-                    ·{' '}
-                    {/\.(nii|nii\.gz|nrrd)$/i.test(file.name)
-                      ? '3D Volume (Auto Key-Slice)'
-                      : 'Ready for inference'}
-                  </p>
                 </div>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setFile(null);
+                    setMriVolumeFiles([]);
+                    setMriPanels([]);
+                  }}
+                  className="p-1.5 rounded-full text-[#78716C] hover:text-rose-700 hover:bg-[#FFE4E1]"
+                  title="Remove file"
+                >
+                  <X className="w-4 h-4" />
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setFile(null);
-                }}
-                className="p-1.5 rounded-full text-[#78716C] hover:text-rose-700 hover:bg-[#FFE4E1]"
-                title="Remove file"
-              >
-                <X className="w-4 h-4" />
-              </button>
+
+              {mriPanels.length >= 4 && (
+                <div className="grid grid-cols-4 gap-1.5 pt-2 border-t border-emerald-200/70">
+                  {mriPanels.slice(0, 4).map((panel) => (
+                    <div
+                      key={panel.id}
+                      className="bg-black rounded-xl overflow-hidden border border-stone-700/60"
+                    >
+                      <img
+                        src={panel.dataUrl}
+                        alt={panel.title}
+                        className="w-full h-14 object-contain bg-black"
+                      />
+                      <div className="px-1.5 py-0.5 bg-[#292524] text-[9px] text-[#FDFCF8] font-mono truncate text-center">
+                        {panel.title}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           ) : (
             <div className="flex flex-col items-center py-2">

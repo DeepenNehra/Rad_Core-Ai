@@ -25,6 +25,7 @@ import { PatientGuidancePanel } from '../components/PatientGuidancePanel';
 import { EvidenceChain } from '../components/EvidenceChain';
 import { api } from '../api/client';
 import { StudyAnalysisResponse } from '../types';
+import { MriSlicePanel } from '../utils/niftiMultiSlice';
 import { printClinicalReport, downloadReportText } from '../utils/reportDownloader';
 import { useAuth } from '../context/AuthContext';
 
@@ -85,6 +86,7 @@ export const HomePage: React.FC = () => {
   const location = useLocation();
   const { isAuthenticated, openAuthModal } = useAuth();
   const [analysisResult, setAnalysisResult] = useState<StudyAnalysisResponse | null>(null);
+  const [mriPanels, setMriPanels] = useState<MriSlicePanel[]>([]);
   const [selectedModality, setSelectedModality] = useState<string>('X-Ray');
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [isSigningOff, setIsSigningOff] = useState<boolean>(false);
@@ -95,13 +97,15 @@ export const HomePage: React.FC = () => {
     const state = location.state as { loadedStudy?: StudyAnalysisResponse } | null;
     if (state?.loadedStudy) {
       setAnalysisResult(state.loadedStudy);
+      setMriPanels([]);
       setErrorMessage(null);
     }
   }, [location.state]);
 
-  const handleAnalyze = async (formData: FormData) => {
+  const handleAnalyze = async (formData: FormData, panels?: MriSlicePanel[]) => {
     setIsLoading(true);
     setErrorMessage(null);
+    setMriPanels(panels || []);
     try {
       const data = await api.analyzeStudy(formData);
       setAnalysisResult(data);
@@ -138,6 +142,7 @@ export const HomePage: React.FC = () => {
 
   const handleReset = () => {
     setAnalysisResult(null);
+    setMriPanels([]);
     setErrorMessage(null);
   };
 
@@ -371,6 +376,7 @@ export const HomePage: React.FC = () => {
                 grounding={analysisResult.grounding}
                 findings={analysisResult.findings}
                 modality={analysisResult.modality}
+                mriPanels={mriPanels}
               />
             </div>
             <div className="lg:col-span-5">

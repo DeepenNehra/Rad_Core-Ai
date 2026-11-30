@@ -13,17 +13,32 @@ import {
   Contrast,
   AlertTriangle,
   ImageOff,
+  LayoutGrid,
 } from 'lucide-react';
 import { PathologyFinding, GroundingData } from '../types';
+import { MriSlicePanel } from '../utils/niftiMultiSlice';
 
 interface ImageViewerProps {
   grounding?: GroundingData;
   findings: PathologyFinding[];
   modality: string;
+  mriPanels?: MriSlicePanel[];
 }
 
-export const ImageViewer: React.FC<ImageViewerProps> = ({ grounding, findings, modality }) => {
-  const [viewMode, setViewMode] = useState<'annotated' | 'heatmap' | 'split'>('annotated');
+export const ImageViewer: React.FC<ImageViewerProps> = ({
+  grounding,
+  findings,
+  modality,
+  mriPanels = [],
+}) => {
+  const hasQuadMri = mriPanels.length >= 4;
+  const [viewMode, setViewMode] = useState<'quad' | 'annotated' | 'heatmap' | 'split'>(
+    hasQuadMri ? 'quad' : 'annotated'
+  );
+
+  React.useEffect(() => {
+    setViewMode(mriPanels.length >= 4 ? 'quad' : 'annotated');
+  }, [mriPanels.length, grounding?.annotated_image_b64]);
   const [zoom, setZoom] = useState<number>(1);
   const [brightness, setBrightness] = useState<number>(100);
   const [contrast, setContrast] = useState<number>(100);
@@ -72,6 +87,19 @@ export const ImageViewer: React.FC<ImageViewerProps> = ({ grounding, findings, m
 
         <div className="flex items-center gap-1.5">
           <div className="flex items-center space-x-1 bg-stone-100 p-1 rounded-full text-xs">
+            {hasQuadMri && (
+              <button
+                onClick={() => setViewMode('quad')}
+                className={`px-3 py-1 rounded-full flex items-center gap-1 transition-all ${
+                  viewMode === 'quad'
+                    ? 'bg-white text-[#292524] font-medium shadow-2xs'
+                    : 'text-[#78716C] hover:text-[#292524]'
+                }`}
+              >
+                <LayoutGrid className="w-3 h-3" />
+                <span>4 Side-by-Side</span>
+              </button>
+            )}
             <button
               onClick={() => setViewMode('annotated')}
               disabled={!hasAnnotated}
@@ -126,7 +154,35 @@ export const ImageViewer: React.FC<ImageViewerProps> = ({ grounding, findings, m
           isFullscreen ? 'min-h-0' : 'min-h-[360px] max-h-[500px]'
         }`}
       >
-        {!hasAnnotated && !hasHeatmap ? (
+        {viewMode === 'quad' && hasQuadMri ? (
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 w-full h-full p-3 items-center">
+            {mriPanels.slice(0, 4).map((panel) => (
+              <div
+                key={panel.id}
+                className="relative flex flex-col items-center justify-between bg-black rounded-2xl border border-stone-700/80 overflow-hidden h-full min-h-[160px]"
+              >
+                <div className="w-full px-2.5 py-1.5 bg-[#1f1c19] border-b border-stone-800 flex items-center justify-between gap-1 z-10">
+                  <span className="text-[10px] font-semibold text-[#FFE4E1] truncate">
+                    {panel.title}
+                  </span>
+                  <span className="text-[9px] font-mono text-stone-400 flex-shrink-0">
+                    {panel.subtitle}
+                  </span>
+                </div>
+                <div className="flex-1 w-full flex items-center justify-center overflow-hidden p-1.5">
+                  <img
+                    src={panel.dataUrl}
+                    alt={panel.title}
+                    className={`${
+                      isFullscreen ? 'max-h-[65vh]' : 'max-h-[360px]'
+                    } w-full object-contain transition-transform duration-150`}
+                    style={filterStyle}
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : !hasAnnotated && !hasHeatmap ? (
           <div className="text-center p-8 text-slate-400 space-y-2">
             <ImageOff className="w-10 h-10 mx-auto text-slate-500" />
             <p className="text-sm font-medium text-slate-200">Scan Preview Unavailable</p>
@@ -176,7 +232,7 @@ export const ImageViewer: React.FC<ImageViewerProps> = ({ grounding, findings, m
           </div>
         )}
 
-        {(hasAnnotated || hasHeatmap) && (
+        {(hasAnnotated || hasHeatmap || hasQuadMri) && (
           <div className="absolute bottom-3 right-3 flex items-center space-x-1 bg-white/95 px-2.5 py-1.5 rounded-xl border border-slate-200 shadow-md">
             <button
               onClick={() => setZoom((z) => Math.max(0.7, +(z - 0.15).toFixed(2)))}
@@ -223,7 +279,7 @@ export const ImageViewer: React.FC<ImageViewerProps> = ({ grounding, findings, m
           </div>
         </div>
 
-        {(hasAnnotated || hasHeatmap) && (
+        {(hasAnnotated || hasHeatmap || hasQuadMri) && (
           <div className="flex flex-wrap items-center gap-4">
             <label className="flex items-center gap-1.5">
               <SunMedium className="w-3.5 h-3.5 text-[#78716C]" />
