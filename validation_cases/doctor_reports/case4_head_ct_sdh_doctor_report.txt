@@ -1,0 +1,12 @@
+﻿CASE ID: case4_head_ct_sdh
+OPEN-I / MEDPIX UID: MPX1212
+MODALITY: CT
+SCAN FILE: validation_cases/scans/case4_head_ct_sdh.png
+SOURCE URL: https://openi.nlm.nih.gov/imgs/512/9/1212/MPX1212_synpic29915.png
+CAPTION: Axial non contrast head CT image shows a crescent-shaped extraaxial hyperdense fluid colle ct ion in the left parieto-occipital subdural space, consistent with an acute subdural hematoma (arrows). There is air in the subdural and subarachnoid space suggesting a dural breach from a fra ct ure.
+PROBLEMS / MESH: 
+---
+OFFICIAL RADIOLOGIST / PHYSICIAN REPORT:
+DIAGNOSIS: Acute Subdural Hematoma with temporal bone fra ct ure HISTORY: An 18-year-old Hispanic man was brought by ambulance to the Emergency Department following a high-speed motor vehicle collision in which the patient was eje ct ed from his vehicle. FINDINGS: Figure 1: Axial CT without contrast The noncontrast head CT revealed a small hyperdense subdural hematoma , consistent with the acute injury (Fig. 1a). There is pneumocephalus, seen as small bubbles of air within the left extraaxial parietal subdural colle ct ion as well as a single focus of air posteriorly at the left paramidline aspe ct of the extraaxial space shown (Fig. 1a). These findings indicate that a fra ct ure has occurred, allowing communication of outside air or a sinus cavity with the intracranial space. Indeed a complex adjacent temporal bone fra ct ure was dete ct ed and is best appreciated using bone windows (Fig. 1b). DDX: Epidural hematoma Subdural hygroma Subdural empyema DXHOW: Radiographic findings and clinical presentation EXAM: He was lethargic on presentation, but without evidence of any focal neurological deficits. Physical examination in the trauma bay showed swelling over his left temporal region and scattered facial abrasions.
+---
+IMPRESSION: 

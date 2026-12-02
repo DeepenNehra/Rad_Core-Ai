@@ -1,0 +1,12 @@
+﻿CASE ID: case5_renal_ultrasound
+OPEN-I / MEDPIX UID: MPX2295
+MODALITY: Ultrasound
+SCAN FILE: validation_cases/scans/case5_renal_ultrasound.png
+SOURCE URL: https://openi.nlm.nih.gov/imgs/512/290/2295/MPX2295_synpic25551.png
+CAPTION: Saggital ultrasound image of the right kidney demonstrates hyperechoic mass. No enhancement of through-transmission or significant posterior shadowing.
+PROBLEMS / MESH: 
+---
+OFFICIAL RADIOLOGIST / PHYSICIAN REPORT:
+DIAGNOSIS: Angiomyolipoma (sporadic), Cholelithiasis HISTORY: 68 y.o. woman with DM type 2, on metformin; with proteinuria. FINDINGS: On ultrasound, there is a well-circumscribed, partially exophytic, uniformly hyperechoic mass measuring approximately 1.8cm. There is no visualized internal blood flow on the doppler image. On CT, this well-circumscribed mass is hetergenously hypodense with respect to renal parenchyma. There is macroscopic fat and mildly enhancing internal soft tissue components. No calcification. DDX: Angiomyolipoma Renal cell carcinoma (especially clear-cell variant) Renal lipoma Metastatic disease DXHOW: Imaging - macroscopic fat and low attenuation ~-60HU on plain CT EXAM: Urine protein 100mg/dL Urine Creatine 56.2mg/dL Urine Glucose 500mg/dL Serum Glucose 313mg/dL Serum Creatine 2.9mg/dL
+---
+IMPRESSION: 

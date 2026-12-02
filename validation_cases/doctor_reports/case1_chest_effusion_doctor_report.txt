@@ -1,0 +1,12 @@
+﻿CASE ID: case1_chest_effusion
+OPEN-I / MEDPIX UID: CXR3090
+MODALITY: X-Ray (Chest)
+SCAN FILE: validation_cases/scans/case1_chest_effusion.png
+SOURCE URL: https://openi.nlm.nih.gov/imgs/512/283/3090/CXR3090_IM-1445-1001.png
+CAPTION: Chest radiograph XXXX/XXXX XXXX.
+PROBLEMS / MESH: Pleural Effusion
+---
+OFFICIAL RADIOLOGIST / PHYSICIAN REPORT:
+COMPARISON: XXXX XXXX/XXXX, chest radiograph XXXX/XXXX. INDICATION: XXXX-year-old male status post MVC. FINDINGS: Normal cardiac contour. Right sided pleural effusion . Clear left lung XXXX. No pneumothorax. IMPRESSION: 1. Right sided pleural effusion .
+---
+IMPRESSION: 1. Right sided pleural effusion.

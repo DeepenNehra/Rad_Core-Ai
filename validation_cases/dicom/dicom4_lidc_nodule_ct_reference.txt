@@ -1,0 +1,10 @@
+﻿DICOM CASE ID: dicom4_lidc_nodule_ct
+COLLECTION: LIDC-IDRI (NIH / NCI Lung Image Database Consortium)
+PATIENT ID: LIDC-IDRI-0001
+SERIES UID: 1.3.6.1.4.1.14519.5.2.1.6279.6001.179049373636438705059720603192
+SOP INSTANCE UID: 1.3.6.1.4.1.14519.5.2.1.6279.6001.135156800731029909386852815043
+MODALITY: CT
+FILE SAVED: validation_cases/dicom/dicom4_lidc_nodule_ct.dcm
+---
+CLINICAL & RADIOLOGY REFERENCE NOTES:
+NIH/NCI LIDC-IDRI Collection | Patient: LIDC-IDRI-0001 | Modality: Chest CT (AnnotationsFlag=true, slice 66/133) | Case curated by 4 thoracic radiologists for pulmonary nodule evaluation (patient LIDC-IDRI-0001 has a documented pulmonary nodule on thoracic CT).

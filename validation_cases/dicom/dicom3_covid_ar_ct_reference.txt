@@ -1,0 +1,10 @@
+﻿DICOM CASE ID: dicom3_covid_ar_ct
+COLLECTION: COVID-19-AR
+PATIENT ID: COVID-19-AR-16406488
+SERIES UID: 1.3.6.1.4.1.14519.5.2.1.9999.103.2179137684384294959699673428806
+SOP INSTANCE UID: 1.3.6.1.4.1.14519.5.2.1.9999.103.3205722358830941671151179380043
+MODALITY: CT
+FILE SAVED: validation_cases/dicom/dicom3_covid_ar_ct.dcm
+---
+CLINICAL & RADIOLOGY REFERENCE NOTES:
+TCIA COVID-19-AR Collection (Univ. of Arkansas for Medical Sciences) | Patient: COVID-19-AR-16406488 | Modality: Chest CT (3MM axial, 174-slice volume, middle slice #87) | Confirmed SARS-CoV-2 inpatient thoracic CT with parenchymal infiltrates / GGO.

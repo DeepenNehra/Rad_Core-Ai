@@ -1,0 +1,10 @@
+﻿DICOM CASE ID: dicom1_covid_ar_cxr
+COLLECTION: COVID-19-AR
+PATIENT ID: COVID-19-AR-16406489
+SERIES UID: 1.3.6.1.4.1.14519.5.2.1.9999.103.2731527281365846810937843177707
+MODALITY: X-Ray (Chest)
+FILE SAVED: validation_cases/dicom/dicom1_covid_ar_cxr.dcm (12955.2 KB)
+TCIA SERIES API: https://services.cancerimagingarchive.net/nbia-api/services/v1/getImage?SeriesInstanceUID=1.3.6.1.4.1.14519.5.2.1.9999.103.2731527281365846810937843177707
+---
+CLINICAL & RADIOLOGY REFERENCE NOTES:
+TCIA COVID-19-AR Collection (Univ. of Arkansas for Medical Sciences) | Patient: COVID-19-AR-16406489 | Modality: DX Chest AP | Confirmed SARS-CoV-2 positive clinical case; evaluate for bilateral/basal airspace opacities, consolidation, or effusion.

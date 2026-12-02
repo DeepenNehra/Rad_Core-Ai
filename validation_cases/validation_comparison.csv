@@ -1,0 +1,130 @@
+﻿"CaseId","UID","Modality","ScanFile","DoctorProblems","DoctorCaption","DoctorImpression","DoctorReportFull","MedivistaTopFindings","MedivistaBoxes","MedivistaAbstained","MedivistaUrgency","MedivistaImpression","MedivistaFindingsNarrative","MedivistaRuledOut","MeanConfidence"
+"case1_chest_effusion","CXR3090","X-Ray (Chest)","validation_cases/scans/case1_chest_effusion.png","Pleural Effusion","Chest radiograph XXXX/XXXX XXXX.","1. Right sided pleural effusion.","COMPARISON: XXXX XXXX/XXXX, chest radiograph XXXX/XXXX. INDICATION: XXXX-year-old male status post MVC. FINDINGS: Normal cardiac contour. Right sided pleural effusion . Clear left lung XXXX. No pneumothorax. IMPRESSION: 1. Right sided pleural effusion .","Pleural Effusion (Reactive Parapneumonic) (96.0%, Mild-Moderate); Pneumothorax (86.0%, Severe)","Pleural Effusion (Reactive Parapneumonic): [x=61, y=377, w=123, h=150]; Pneumothorax: [x=72, y=412, w=82, h=81]","","URGENT","1. Pneumothorax â€” Right Lower Lobe (Consolidation Focus) (Severe) [Confidence: 86.0%] â€” URGENT: Immediate specialist / clinical escalation advised.
+2. Pleural Effusion (Reactive Parapneumonic) â€” Right Lower Lobe (Consolidation Focus) (Mild-Moderate) [Confidence: 96.0%]
+3. Correlate directly with reported clinical presentation (""Status post motor vehicle collision, chest discomfort and dyspnea"") and verify via attending radiologist sign-off.","Clinical Correlation Context:
+  â€” Study evaluated for a 45-year-old Male presenting with: Status post motor vehicle collision, chest discomfort and dyspnea.
+
+Lungs:
+  â€” Pneumothorax involving the Right Lower Lobe (Consolidation Focus) [Severity: Severe] â€” AI Confidence: 86.0% (Uncertainty: 22.3%) | Spatial ROI: 82Ã—81 px (6,642 pxÂ²) at [72, 412]. Morphological Evidence: Visible visceral pleural line with absent peripheral pulmonary vascular markings. [CRITICAL FINDING â€” URGENT PHYSICIAN REVIEW & ESCALATION REQUIRED]
+  â€” Pleural Effusion (Reactive Parapneumonic) involving the Right Lower Lobe (Consolidation Focus) [Severity: Mild-Moderate] â€” AI Confidence: 96.0% (Uncertainty: 8.0%) | Spatial ROI: 123Ã—150 px (18,450 pxÂ²) at [61, 377]. Morphological Evidence: Meniscus-like pleural fluid density with blunting of the lateral costophrenic sulcus.
+
+Pleura:
+  â€” Pneumothorax involving the Right Lower Lobe (Consolidation Focus) [Severity: Severe] â€” AI Confidence: 86.0% (Uncertainty: 22.3%) | Spatial ROI: 82Ã—81 px (6,642 pxÂ²) at [72, 412]. Morphological Evidence: Visible visceral pleural line with absent peripheral pulmonary vascular markings. [CRITICAL FINDING â€” URGENT PHYSICIAN REVIEW & ESCALATION REQUIRED]
+  â€” Pleural Effusion (Reactive Parapneumonic) involving the Right Lower Lobe (Consolidation Focus) [Severity: Mild-Moderate] â€” AI Confidence: 96.0% (Uncertainty: 8.0%) | Spatial ROI: 123Ã—150 px (18,450 pxÂ²) at [61, 377]. Morphological Evidence: Meniscus-like pleural fluid density with blunting of the lateral costophrenic sulcus.
+
+Heart & Mediastinum:
+  â€” Unremarkable; no acute focal abnormality or structural distortion identified in this compartment.
+
+Bones & Soft Tissues:
+  â€” Unremarkable; no acute focal abnormality or structural distortion identified in this compartment.
+
+Actively Assessed & Pertinent Negatives:
+  â€” Consolidation (Lobar Opacity): Negative (48.3% normal)
+  â€” Cardiomegaly: Negative (70.8% normal)","Consolidation (Lobar Opacity): Negative (48.3% normal); Cardiomegaly: Negative (70.8% normal)","91"
+"case2_chest_normal","CXR712","X-Ray (Chest)","validation_cases/scans/case2_chest_normal.png","Lung","Xray Chest PA and Lateral","No acute abnormality demonstrated.","COMPARISON: INDICATION: XXXX-year-old male with XXXX and bronchitis. FINDINGS: The lungs are mildly hyperexpanded. There is no focal airspace consolidation to suggest pneumonia . No pleural effusion or pneumothorax. Normal heart size and mediastinal contour. IMPRESSION: No acute abnormality demonstrated.","Normal / Unremarkable Scan (91.2%, Normal)","Normal / Unremarkable Scan: [x=, y=, w=, h=]","","ROUTINE","1. Normal / Unremarkable Scan â€” Thoracic Cavity (Unremarkable) (Normal) [Confidence: 91.2%]
+2. Correlate directly with reported clinical presentation (""Bronchitis and cough, rule out pneumonia"") and verify via attending radiologist sign-off.","Clinical Correlation Context:
+  â€” Study evaluated for a 50-year-old Male presenting with: Bronchitis and cough, rule out pneumonia.
+
+Lungs:
+  â€” Unremarkable; no acute focal abnormality or structural distortion identified in this compartment.
+
+Pleura:
+  â€” Unremarkable; no acute focal abnormality or structural distortion identified in this compartment.
+
+Heart & Mediastinum:
+  â€” Unremarkable; no acute focal abnormality or structural distortion identified in this compartment.
+
+Bones & Soft Tissues:
+  â€” Unremarkable; no acute focal abnormality or structural distortion identified in this compartment.
+
+Additional Regional Findings:
+  â€” Normal / Unremarkable Scan involving the Thoracic Cavity (Unremarkable) [Severity: Normal] â€” AI Confidence: 91.2% (Uncertainty: 4.5%). Morphological Evidence: BiomedCLIP zero-shot alignment matches normative unremarkable radiological appearance.
+
+Actively Assessed & Pertinent Negatives:
+  â€” Consolidation (Lobar Opacity): Negative (92.0% normal)
+  â€” Pleural Effusion (Reactive Parapneumonic): Negative (92.0% normal)
+  â€” Pneumothorax: Negative (63.4% normal)
+  â€” Cardiomegaly: Negative (91.4% normal)","Consolidation (Lobar Opacity): Negative (92.0% normal); Pleural Effusion (Reactive Parapneumonic): Negative (92.0% normal); Pneumothorax: Negative (63.4% normal); Cardiomegaly: Negative (91.4% normal)","91.2"
+"case3_bone_fracture","MPX1777","X-Ray (Bone / Fracture)","validation_cases/scans/case3_bone_fracture.png","","Frontal, lateral, and oblique images of the distal forearm and hand demonstrate a compression of the radial metadiaphyseal cortex consistent with a buckle fracture .","Frontal, lateral, and oblique images of the distal forearm and hand demonstrate a compression of the radial metadiaphyseal cortex consistent with a buckle fracture .","DIAGNOSIS: Distal Radius Torus Fracture /Buckle Fracture HISTORY: 12 year old male fell on outstretched hand. FINDINGS: Frontal, lateral, and oblique radiographs of the distal forearm and hand demonstrate a compression of the cortex and the metadiaphyseal junction consistent with a buckle fracture . DDX: none.","Acute Bone Fracture (Cortical Disruption) (68.2%, Moderate-Severe)","Acute Bone Fracture (Cortical Disruption): [x=50, y=445, w=120, h=138]","","URGENT","1. Acute Bone Fracture (Cortical Disruption) â€” Focal Cortical Disruption / Bone Alignment Zone (Moderate-Severe) [Confidence: 68.2%] â€” URGENT: Immediate specialist / clinical escalation advised.
+2. Correlate directly with reported clinical presentation (""Pain and tenderness in distal forearm after fall on outstretched hand"") and verify via attending radiologist sign-off.","Clinical Correlation Context:
+  â€” Study evaluated for a 12-year-old Male presenting with: Pain and tenderness in distal forearm after fall on outstretched hand.
+
+Bones & Cortical Integrity:
+  â€” Acute Bone Fracture (Cortical Disruption) involving the Focal Cortical Disruption / Bone Alignment Zone [Severity: Moderate-Severe] â€” AI Confidence: 68.2% (Uncertainty: 39.4%) | Spatial ROI: 120Ã—138 px (16,560 pxÂ²) at [50, 445]. Morphological Evidence: Focal cortical discontinuity and radiolucent fracture cleft across osseous shaft with adjacent soft-tissue swelling. [CRITICAL FINDING â€” URGENT PHYSICIAN REVIEW & ESCALATION REQUIRED]
+
+Joint Spaces & Articulations:
+  â€” Unremarkable; no acute focal abnormality or structural distortion identified in this compartment.
+
+Alignment & Axis:
+  â€” Unremarkable; no acute focal abnormality or structural distortion identified in this compartment.
+
+Soft Tissues:
+  â€” Acute Bone Fracture (Cortical Disruption) involving the Focal Cortical Disruption / Bone Alignment Zone [Severity: Moderate-Severe] â€” AI Confidence: 68.2% (Uncertainty: 39.4%) | Spatial ROI: 120Ã—138 px (16,560 pxÂ²) at [50, 445]. Morphological Evidence: Focal cortical discontinuity and radiolucent fracture cleft across osseous shaft with adjacent soft-tissue swelling. [CRITICAL FINDING â€” URGENT PHYSICIAN REVIEW & ESCALATION REQUIRED]
+
+Actively Assessed & Pertinent Negatives:
+  â€” Joint Dislocation / Subluxation: Negative (71.1% normal)
+  â€” Osteoarthritis / Joint Space Narrowing: Negative (78.7% normal)","Joint Dislocation / Subluxation: Negative (71.1% normal); Osteoarthritis / Joint Space Narrowing: Negative (78.7% normal)","68.2"
+"case4_head_ct_sdh","MPX1212","CT","validation_cases/scans/case4_head_ct_sdh.png","","Axial non contrast head CT image shows a crescent-shaped extraaxial hyperdense fluid colle ct ion in the left parieto-occipital subdural space, consistent with an acute subdural hematoma (arrows). There is air in the subdural and subarachnoid space suggesting a dural breach from a fra ct ure.","Axial non contrast head CT image shows a crescent-shaped extraaxial hyperdense fluid colle ct ion in the left parieto-occipital subdural space, consistent with an acute subdural hematoma (arrows). There is air in the subdural and subarachnoid space suggesting a dural breach from a fra ct ure.","DIAGNOSIS: Acute Subdural Hematoma with temporal bone fra ct ure HISTORY: An 18-year-old Hispanic man was brought by ambulance to the Emergency Department following a high-speed motor vehicle collision in which the patient was eje ct ed from his vehicle. FINDINGS: Figure 1: Axial CT without contrast The noncontrast head CT revealed a small hyperdense subdural hematoma , consistent with the acute injury (Fig. 1a). There is pneumocephalus, seen as small bubbles of air within the left extraaxial parietal subdural colle ct ion as well as a single focus of air posteriorly at the left paramidline aspe ct of the extraaxial space shown (Fig. 1a). These findings indicate that a fra ct ure has occurred, allowing communication of outside air or a sinus cavity with the intracranial space. Indeed a complex adjacent temporal bone fra ct ure was dete ct ed and is best appreciated using bone windows (Fig. 1b). DDX: Epidural hematoma Subdural hygroma Subdural empyema DXHOW: Radiographic findings and clinical presentation EXAM: He was lethargic on presentation, but without evidence of any focal neurological deficits. Physical examination in the trauma bay showed swelling over his left temporal region and scattered facial abrasions.","Intracranial Hemorrhage (76.4%, Severe)","Intracranial Hemorrhage: [x=384, y=113, w=97, h=115]","","URGENT","1. Intracranial Hemorrhage â€” Left Lung Parenchyma (Focal Opacity / Nodule) (Severe) [Confidence: 76.4%] â€” URGENT: Immediate specialist / clinical escalation advised.
+2. Correlate directly with reported clinical presentation (""Head trauma after high-speed motor vehicle collision, decreased level of consciousness"") and verify via attending radiologist sign-off.","Clinical Correlation Context:
+  â€” Study evaluated for a 18-year-old Male presenting with: Head trauma after high-speed motor vehicle collision, decreased level of consciousness.
+
+Parenchyma:
+  â€” Intracranial Hemorrhage involving the Left Lung Parenchyma (Focal Opacity / Nodule) [Severity: Severe] â€” AI Confidence: 76.4% (Uncertainty: 19.2%) | Spatial ROI: 97Ã—115 px (11,155 pxÂ²) at [384, 113]. Morphological Evidence: Hyperdense acute extra-axial or intraparenchymal hemorrhage with mass effect. [CRITICAL FINDING â€” URGENT PHYSICIAN REVIEW & ESCALATION REQUIRED]
+
+Vasculature:
+  â€” Unremarkable; no acute focal abnormality or structural distortion identified in this compartment.
+
+Mediastinum:
+  â€” Unremarkable; no acute focal abnormality or structural distortion identified in this compartment.
+
+Abdomen:
+  â€” Unremarkable; no acute focal abnormality or structural distortion identified in this compartment.
+
+Actively Assessed & Pertinent Negatives:
+  â€” Pulmonary Nodule (Spiculated): Negative (92.0% normal)
+  â€” Ground-Glass Opacity (GGO): Negative (77.0% normal)","Pulmonary Nodule (Spiculated): Negative (92.0% normal); Ground-Glass Opacity (GGO): Negative (77.0% normal)","76.4"
+"case5_renal_ultrasound","MPX2295","Ultrasound","validation_cases/scans/case5_renal_ultrasound.png","","Saggital ultrasound image of the right kidney demonstrates hyperechoic mass. No enhancement of through-transmission or significant posterior shadowing.","Saggital ultrasound image of the right kidney demonstrates hyperechoic mass. No enhancement of through-transmission or significant posterior shadowing.","DIAGNOSIS: Angiomyolipoma (sporadic), Cholelithiasis HISTORY: 68 y.o. woman with DM type 2, on metformin; with proteinuria. FINDINGS: On ultrasound, there is a well-circumscribed, partially exophytic, uniformly hyperechoic mass measuring approximately 1.8cm. There is no visualized internal blood flow on the doppler image. On CT, this well-circumscribed mass is hetergenously hypodense with respect to renal parenchyma. There is macroscopic fat and mildly enhancing internal soft tissue components. No calcification. DDX: Angiomyolipoma Renal cell carcinoma (especially clear-cell variant) Renal lipoma Metastatic disease DXHOW: Imaging - macroscopic fat and low attenuation ~-60HU on plain CT EXAM: Urine protein 100mg/dL Urine Creatine 56.2mg/dL Urine Glucose 500mg/dL Serum Glucose 313mg/dL Serum Creatine 2.9mg/dL","Normal / Unremarkable Scan (88.9%, Normal)","Normal / Unremarkable Scan: [x=, y=, w=, h=]","","ROUTINE","1. Normal / Unremarkable Scan â€” Examined Region (Normal) [Confidence: 88.9%]
+2. Correlate directly with reported clinical presentation (""Proteinuria evaluation, abdominal/renal ultrasound screening"") and verify via attending radiologist sign-off.","Clinical Correlation Context:
+  â€” Study evaluated for a 68-year-old Female presenting with: Proteinuria evaluation, abdominal/renal ultrasound screening.
+
+Hepatobiliary:
+  â€” Unremarkable; no acute focal abnormality or structural distortion identified in this compartment.
+
+Renal:
+  â€” Unremarkable; no acute focal abnormality or structural distortion identified in this compartment.
+
+Vascular:
+  â€” Unremarkable; no acute focal abnormality or structural distortion identified in this compartment.
+
+Soft Tissues:
+  â€” Unremarkable; no acute focal abnormality or structural distortion identified in this compartment.
+
+Additional Regional Findings:
+  â€” Normal / Unremarkable Scan involving the Examined Region [Severity: Normal] â€” AI Confidence: 88.9% (Uncertainty: 4.5%). Morphological Evidence: BiomedCLIP zero-shot alignment matches normative unremarkable radiological appearance.
+
+Actively Assessed & Pertinent Negatives:
+  â€” Cholelithiasis (Gallstone): Negative (70.0% normal)
+  â€” Simple Cyst (Hepatic/Renal): Negative (72.0% normal)","Cholelithiasis (Gallstone): Negative (70.0% normal); Simple Cyst (Hepatic/Renal): Negative (72.0% normal)","88.9"
+"case6_brain_mri","MPX1147","MRI","validation_cases/scans/case6_brain_mri.png","","Mass lesion evident on sagittal section in the CPA, hypointense and isointense w/ adjacent brain parenchyma pre-gadolinium contrast.","Mass lesion evident on sagittal section in the CPA, hypointense and isointense w/ adjacent brain parenchyma pre-gadolinium contrast.","DIAGNOSIS: Vestibular (Acoustic) Schwannoma HISTORY: Patient is a 34 year old man who presented with a 2 year history of increasing hearing loss, tinnitus and occasional vertigo. In the last few months he has developed L. facial numbness in the V1-V2 distribution. FINDINGS: The MRI reveals an ""ice-cream cone"" shaped lesion originating from the L. IAC, with extension into the CPA, extending rostrally to compress the left CN V. It is not invading the brain stem but is compressing it. On T1, the mass is hypointense with adjacent brain parenchyma and hyperintense on T2 imaging. There is avid post-gadolinium enhancement on T1 imaging in a slightly heterogenous manner throughout the mass. DDX: Vestibular (Acoustic) Schwannoma Meningioma DXHOW: Intraoperative frozen section and final pathology report consistent with Schwannoma. EXAM: Physical exam: VSS, afeb, patient in NAD. AOx4. The physical exam revealed decreased hearing in the left ear consistent with a sensorineuronal process. Sensation to light touch and pin prick was also diminished in the V1-V2 distribution of the left side of his face. The patients exam, to include coordination and gait testing was otherwise completely normal. Labs: Thyroid, liver, renal panels as well as Chem 7 and calcium were all normal. CBC w/ diff was normal. Audiometry was not performed as hearing was grossly decreased in the left ear.","Normal / Unremarkable Scan (90.7%, Normal)","Normal / Unremarkable Scan: [x=, y=, w=, h=]","","ROUTINE","1. Normal / Unremarkable Scan â€” Examined Region (Normal) [Confidence: 90.7%]
+2. Correlate directly with reported clinical presentation (""Persistent headache and neurological evaluation for intracranial lesion"") and verify via attending radiologist sign-off.","Clinical Correlation Context:
+  â€” Study evaluated for a 52-year-old Unknown presenting with: Persistent headache and neurological evaluation for intracranial lesion.
+
+Brain Parenchyma:
+  â€” Unremarkable; no acute focal abnormality or structural distortion identified in this compartment.
+
+Extra-Axial Spaces:
+  â€” Unremarkable; no acute focal abnormality or structural distortion identified in this compartment.
+
+Vasculature:
+  â€” Unremarkable; no acute focal abnormality or structural distortion identified in this compartment.
+
+Spine:
+  â€” Unremarkable; no acute focal abnormality or structural distortion identified in this compartment.
+
+Additional Regional Findings:
+  â€” Normal / Unremarkable Scan involving the Examined Region [Severity: Normal] â€” AI Confidence: 90.7% (Uncertainty: 4.5%). Morphological Evidence: BiomedCLIP zero-shot alignment matches normative unremarkable radiological appearance.
+
+Actively Assessed & Pertinent Negatives:
+  â€” Intracranial Space-Occupying Lesion: Negative (85.3% normal)
+  â€” Acute Ischemic Stroke: Negative (92.0% normal)
+  â€” Spinal Disc Herniation: Negative (92.0% normal)","Intracranial Space-Occupying Lesion: Negative (85.3% normal); Acute Ischemic Stroke: Negative (92.0% normal); Spinal Disc Herniation: Negative (92.0% normal)","90.7"

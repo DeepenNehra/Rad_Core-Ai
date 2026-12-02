@@ -1,0 +1,10 @@
+﻿DICOM CASE ID: dicom2_midrc_ricord_cxr
+COLLECTION: MIDRC-RICORD-1C
+PATIENT ID: MIDRC-RICORD-1C-440808-000018
+SERIES UID: 1.2.826.0.1.3680043.10.474.440808.366
+MODALITY: X-Ray (Chest)
+FILE SAVED: validation_cases/dicom/dicom2_midrc_ricord_cxr.dcm (14933 KB)
+TCIA SERIES API: https://services.cancerimagingarchive.net/nbia-api/services/v1/getImage?SeriesInstanceUID=1.2.826.0.1.3680043.10.474.440808.366
+---
+CLINICAL & RADIOLOGY REFERENCE NOTES:
+TCIA MIDRC-RICORD-1C Collection (RSNA International COVID-19 Open Radiology Database) | Patient: MIDRC-RICORD-1C-440808-000018 | Modality: CR Chest AP | Expert radiologist-curated COVID-19 chest radiograph.

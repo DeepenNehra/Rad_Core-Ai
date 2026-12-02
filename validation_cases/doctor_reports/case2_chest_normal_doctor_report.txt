@@ -1,0 +1,12 @@
+﻿CASE ID: case2_chest_normal
+OPEN-I / MEDPIX UID: CXR712
+MODALITY: X-Ray (Chest)
+SCAN FILE: validation_cases/scans/case2_chest_normal.png
+SOURCE URL: https://openi.nlm.nih.gov/imgs/512/311/712/CXR712_IM-2274-0001-0001.png
+CAPTION: Xray Chest PA and Lateral
+PROBLEMS / MESH: Lung
+---
+OFFICIAL RADIOLOGIST / PHYSICIAN REPORT:
+COMPARISON: INDICATION: XXXX-year-old male with XXXX and bronchitis. FINDINGS: The lungs are mildly hyperexpanded. There is no focal airspace consolidation to suggest pneumonia . No pleural effusion or pneumothorax. Normal heart size and mediastinal contour. IMPRESSION: No acute abnormality demonstrated.
+---
+IMPRESSION: No acute abnormality demonstrated.

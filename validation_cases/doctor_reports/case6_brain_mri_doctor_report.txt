@@ -1,0 +1,12 @@
+﻿CASE ID: case6_brain_mri
+OPEN-I / MEDPIX UID: MPX1147
+MODALITY: MRI
+SCAN FILE: validation_cases/scans/case6_brain_mri.png
+SOURCE URL: https://openi.nlm.nih.gov/imgs/512/345/1147/MPX1147_synpic27148.png
+CAPTION: Mass lesion evident on sagittal section in the CPA, hypointense and isointense w/ adjacent brain parenchyma pre-gadolinium contrast.
+PROBLEMS / MESH: 
+---
+OFFICIAL RADIOLOGIST / PHYSICIAN REPORT:
+DIAGNOSIS: Vestibular (Acoustic) Schwannoma HISTORY: Patient is a 34 year old man who presented with a 2 year history of increasing hearing loss, tinnitus and occasional vertigo. In the last few months he has developed L. facial numbness in the V1-V2 distribution. FINDINGS: The MRI reveals an "ice-cream cone" shaped lesion originating from the L. IAC, with extension into the CPA, extending rostrally to compress the left CN V. It is not invading the brain stem but is compressing it. On T1, the mass is hypointense with adjacent brain parenchyma and hyperintense on T2 imaging. There is avid post-gadolinium enhancement on T1 imaging in a slightly heterogenous manner throughout the mass. DDX: Vestibular (Acoustic) Schwannoma Meningioma DXHOW: Intraoperative frozen section and final pathology report consistent with Schwannoma. EXAM: Physical exam: VSS, afeb, patient in NAD. AOx4. The physical exam revealed decreased hearing in the left ear consistent with a sensorineuronal process. Sensation to light touch and pin prick was also diminished in the V1-V2 distribution of the left side of his face. The patients exam, to include coordination and gait testing was otherwise completely normal. Labs: Thyroid, liver, renal panels as well as Chem 7 and calcium were all normal. CBC w/ diff was normal. Audiometry was not performed as hearing was grossly decreased in the left ear.
+---
+IMPRESSION: 

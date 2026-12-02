@@ -1,0 +1,12 @@
+﻿CASE ID: case3_bone_fracture
+OPEN-I / MEDPIX UID: MPX1777
+MODALITY: X-Ray (Bone / Fracture)
+SCAN FILE: validation_cases/scans/case3_bone_fracture.png
+SOURCE URL: https://openi.nlm.nih.gov/imgs/512/173/1777/MPX1777_synpic23441.png
+CAPTION: Frontal, lateral, and oblique images of the distal forearm and hand demonstrate a compression of the radial metadiaphyseal cortex consistent with a buckle fracture .
+PROBLEMS / MESH: 
+---
+OFFICIAL RADIOLOGIST / PHYSICIAN REPORT:
+DIAGNOSIS: Distal Radius Torus Fracture /Buckle Fracture HISTORY: 12 year old male fell on outstretched hand. FINDINGS: Frontal, lateral, and oblique radiographs of the distal forearm and hand demonstrate a compression of the cortex and the metadiaphyseal junction consistent with a buckle fracture . DDX: none.
+---
+IMPRESSION: 
