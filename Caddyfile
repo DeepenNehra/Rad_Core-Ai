@@ -1,4 +1,11 @@
 # Replace {$DOMAIN} with your domain or <VULTR_IP>.sslip.io for automatic HTTPS!
 {$DOMAIN:localhost} {
-    reverse_proxy backend:8000
+    @backend path /api/* /docs /docs/* /redoc /redoc/* /openapi.json
+    handle @backend {
+        reverse_proxy backend:8000
+    }
+
+    handle {
+        reverse_proxy frontend:80
+    }
 }

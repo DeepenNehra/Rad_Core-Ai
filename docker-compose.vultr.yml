@@ -31,11 +31,23 @@ services:
       DATABASE_URL: postgresql://medivista_user:${POSTGRES_PASSWORD:-medivista_strong_pass_2026}@postgres:5432/medivista
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:-medivista-vultr-persistent-secret-2026-change-me}
       ACCESS_TOKEN_EXPIRE_MINUTES: "43200"
-      CORS_ORIGINS: "https://rad-core-ai.vercel.app,http://localhost:3000,http://localhost:5173"
+      FRONTEND_URL: https://${DOMAIN:-139.84.134.155.sslip.io}
+      CORS_ORIGINS: "https://${DOMAIN:-139.84.134.155.sslip.io},https://139.84.134.155.sslip.io,https://rad-core-ai.vercel.app,http://localhost:3000,http://localhost:5173"
     volumes:
       - hf_cache:/app/.cache/huggingface
     ports:
       - "8000:8000"
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_BASE_URL: ""
+    container_name: medivista-frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
 
   caddy:
     image: caddy:2-alpine
@@ -43,6 +55,7 @@ services:
     restart: unless-stopped
     depends_on:
       - backend
+      - frontend
     environment:
       DOMAIN: ${DOMAIN:-localhost}
     ports:
