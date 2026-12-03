@@ -637,32 +637,32 @@ class AbnormalityDetector:
         stripping uniform white scanner borders, black padding, and top/bottom captions.
         """
         grid = g.shape[0]
-        col_mean = np.mean(g, axis=0)
-        col_std = np.std(g, axis=0)
+        # Exclude extreme top/bottom watermark/caption strips when inspecting side columns
+        core_v = g[4:grid - 6, :]
+        col_white_frac = np.mean(core_v > 0.88, axis=0)
+        col_black_frac = np.mean(core_v < 0.05, axis=0)
         valid_cols = [
-            c for c in range(3, grid - 3)
-            if not (col_mean[c] > 0.84 and col_std[c] < 0.14)
-            and not (col_mean[c] < 0.04 and col_std[c] < 0.03)
+            c for c in range(4, grid - 4)
+            if col_white_frac[c] < 0.65 and col_black_frac[c] < 0.88
         ]
-        x0 = valid_cols[0] if len(valid_cols) >= 24 else 6
-        x1 = valid_cols[-1] + 1 if len(valid_cols) >= 24 else grid - 6
+        x0 = valid_cols[0] if len(valid_cols) >= 16 else 8
+        x1 = valid_cols[-1] + 1 if len(valid_cols) >= 16 else grid - 8
 
         inner_g = g[:, x0:x1]
-        row_mean = np.mean(inner_g, axis=1)
-        row_std = np.std(inner_g, axis=1)
+        row_white_frac = np.mean(inner_g > 0.88, axis=1)
+        row_black_frac = np.mean(inner_g < 0.05, axis=1)
         valid_rows = [
-            r for r in range(3, grid - 5)
-            if not (row_mean[r] > 0.84 and row_std[r] < 0.14)
-            and not (row_mean[r] < 0.04 and row_std[r] < 0.03)
+            r for r in range(4, grid - 6)
+            if row_white_frac[r] < 0.72 and row_black_frac[r] < 0.90
         ]
         y0 = valid_rows[0] if len(valid_rows) >= 24 else 6
         y1 = valid_rows[-1] + 1 if len(valid_rows) >= 24 else grid - 8
 
         # Ensure generous minimum clinical viewport
-        if y1 - y0 < 36:
+        if y1 - y0 < 32:
             y0, y1 = 6, grid - 8
-        if x1 - x0 < 36:
-            x0, x1 = 6, grid - 6
+        if x1 - x0 < 24:
+            x0, x1 = 8, grid - 8
         return int(y0), int(x0), int(y1), int(x1)
 
     @staticmethod
@@ -772,6 +772,8 @@ class AbnormalityDetector:
                     prior = 0.14
 
                 total = 0.62 * float(norm_margins[idx]) + 0.38 * morph_val + prior
+                if mod_key == "X-Ray (Bone / Fracture)" and morph_map is not None and morph_val < 0.03:
+                    total -= 0.45
                 if idx in used_cells:
                     total -= 0.35
                 cell_scores.append((total, idx))
@@ -858,35 +860,45 @@ class AbnormalityDetector:
             return float(np.mean(arr[y0c:y1c, x0c:x1c]))
 
         if mod_key == "X-Ray (Bone / Fracture)":
-            # Suppress pure-white scanner borders (>0.92) & tiny overlay letters via median smoothing
+            # Suppress pure-white scanner borders (>0.89), air background (<0.12), & isolated text markers
             gy, gx = np.gradient(g_med)
             grad = np.hypot(gx, gy)
-            # Zero out outer 4px boundary of usable interior to prevent collimator border spikes
             grad_clean = np.zeros_like(grad)
-            y_lo, y_hi = min(iy1 - 2, iy0 + 4), max(iy0 + 4, iy1 - 4)
-            x_lo, x_hi = min(ix1 - 2, ix0 + 4), max(ix0 + 4, ix1 - 4)
+            y_lo, y_hi = min(iy1 - 2, iy0 + 3), max(iy0 + 3, iy1 - 3)
+            x_lo, x_hi = min(ix1 - 2, ix0 + 3), max(ix0 + 3, ix1 - 3)
             grad_clean[y_lo:y_hi, x_lo:x_hi] = grad[y_lo:y_hi, x_lo:x_hi]
-            # Mask out bright background >0.92 (inverted frame / white label margins)
-            bone_valid = (g_med >= 0.18) & (g_med <= 0.88)
-            saliency_map = grad_clean * bone_valid.astype(np.float32)
+
+            # Build soft-tissue + bone envelope mask (eroded away from pure white/black border steps)
+            soft_or_bone = ((g_med >= 0.14) & (g_med <= 0.89)).astype(np.float32)
+            # Require dense neighborhood support (kills thin L/R letters and white-to-black border seams)
+            bone_core = np.zeros_like(grad_clean)
+            for py in range(y_lo, y_hi):
+                for px in range(x_lo, x_hi):
+                    if g_med[py, px] < 0.24 or g_med[py, px] > 0.87:
+                        continue
+                    nb = soft_or_bone[max(0, py - 3):min(grid, py + 4), max(0, px - 3):min(grid, px + 4)]
+                    if float(np.mean(nb)) >= 0.78:
+                        bone_core[py, px] = 1.0
+
+            saliency_map = grad_clean * bone_core
 
             best_score = -1e9
             best_pos = ((iy0 + iy1) // 2, (ix0 + ix1) // 2)
-            for py in range(max(iy0 + 6, 12), min(iy1 - 6, 86), 3):
-                for px in range(max(ix0 + 6, 12), min(ix1 - 6, 86), 3):
-                    bone_density = _win_mean(g_med, py - 6, px - 6, py + 6, px + 6)
-                    valid_frac = _win_mean(bone_valid.astype(np.float32), py - 6, px - 6, py + 6, px + 6)
-                    if bone_density < 0.22 or bone_density > 0.85 or valid_frac < 0.45:
+            for py in range(max(iy0 + 5, 10), min(iy1 - 5, 88), 3):
+                for px in range(max(ix0 + 4, 8), min(ix1 - 4, 88), 3):
+                    bone_density = _win_mean(g_med, py - 5, px - 5, py + 5, px + 5)
+                    valid_frac = _win_mean(bone_core, py - 5, px - 5, py + 5, px + 5)
+                    if bone_density < 0.22 or bone_density > 0.85 or valid_frac < 0.35:
                         continue
                     edge_discontinuity = _win_mean(saliency_map, py - 5, px - 5, py + 5, px + 5)
-                    score = 0.72 * edge_discontinuity + 0.28 * bone_density
+                    score = 0.72 * edge_discontinuity + 0.28 * valid_frac
                     if score > best_score:
                         best_score = score
                         best_pos = (py, px)
 
             py, px = best_pos
-            box_w = min(int_w * 0.34, 0.24)
-            box_h = min(int_h * 0.28, 0.20)
+            box_w = max(0.18, min(int_w * 0.42, 0.24))
+            box_h = max(0.16, min(int_h * 0.26, 0.20))
             fx = max(int_x0 + 0.01, min(px / grid - box_w * 0.5, int_x0 + int_w - box_w - 0.01))
             fy = max(int_y0 + 0.01, min(py / grid - box_h * 0.5, int_y0 + int_h - box_h - 0.01))
             max_sal = float(np.max(saliency_map)) or 1.0
