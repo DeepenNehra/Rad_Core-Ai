@@ -637,26 +637,26 @@ class AbnormalityDetector:
         stripping uniform white scanner borders, black padding, and top/bottom captions.
         """
         grid = g.shape[0]
-        row_mean = np.mean(g, axis=1)
-        row_std = np.std(g, axis=1)
         col_mean = np.mean(g, axis=0)
         col_std = np.std(g, axis=0)
-
-        valid_rows = [
-            r for r in range(3, grid - 5)
-            if not (row_mean[r] > 0.84 and row_std[r] < 0.14)
-            and not (row_mean[r] < 0.04 and row_std[r] < 0.03)
-        ]
         valid_cols = [
             c for c in range(3, grid - 3)
             if not (col_mean[c] > 0.84 and col_std[c] < 0.14)
             and not (col_mean[c] < 0.04 and col_std[c] < 0.03)
         ]
-
-        y0 = valid_rows[0] if len(valid_rows) >= 24 else 6
-        y1 = valid_rows[-1] + 1 if len(valid_rows) >= 24 else grid - 8
         x0 = valid_cols[0] if len(valid_cols) >= 24 else 6
         x1 = valid_cols[-1] + 1 if len(valid_cols) >= 24 else grid - 6
+
+        inner_g = g[:, x0:x1]
+        row_mean = np.mean(inner_g, axis=1)
+        row_std = np.std(inner_g, axis=1)
+        valid_rows = [
+            r for r in range(3, grid - 5)
+            if not (row_mean[r] > 0.84 and row_std[r] < 0.14)
+            and not (row_mean[r] < 0.04 and row_std[r] < 0.03)
+        ]
+        y0 = valid_rows[0] if len(valid_rows) >= 24 else 6
+        y1 = valid_rows[-1] + 1 if len(valid_rows) >= 24 else grid - 8
 
         # Ensure generous minimum clinical viewport
         if y1 - y0 < 36:
@@ -746,8 +746,9 @@ class AbnormalityDetector:
                 patch_path = (crop_feats @ c_feats.T).mean(dim=-1).cpu().numpy()
 
             margins = patch_path - patch_norm
-            if float(np.ptp(margins)) > 1e-6:
-                norm_margins = (margins - margins.min()) / float(np.ptp(margins))
+            margin_span = float(np.max(margins) - np.min(margins))
+            if margin_span > 1e-6:
+                norm_margins = (margins - np.min(margins)) / margin_span
             else:
                 norm_margins = np.full_like(margins, 0.5)
 
