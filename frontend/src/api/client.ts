@@ -17,7 +17,7 @@ export const API_BASE = resolveApiBase();
 
 const http = axios.create({
   baseURL: API_BASE,
-  timeout: 120000,
+  timeout: 300000,
 });
 
 // Attach JWT Bearer token automatically on every request

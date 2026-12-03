@@ -161,7 +161,7 @@ export const UploadPanel: React.FC<UploadPanelProps> = ({
   const handleDragLeave = () => setIsDragOver(false);
 
   const handleIncomingFiles = async (fileList: FileList) => {
-    const picked = Array.from(fileList);
+    const picked = Array.from(fileList).slice(0, 4);
     if (picked.length === 0) return;
 
     const niftis = picked.filter(isNiftiFile).sort((a, b) => sequencePriority(a.name) - sequencePriority(b.name));
@@ -183,11 +183,25 @@ export const UploadPanel: React.FC<UploadPanelProps> = ({
       return;
     }
 
-    const first = picked[0];
+    const sortedPicked = [...picked].sort((a, b) => sequencePriority(a.name) - sequencePriority(b.name));
+    const first = sortedPicked[0];
     setFile(first);
-    setMriVolumeFiles([]);
-    setMriPanels([]);
+    setMriVolumeFiles(sortedPicked.length > 1 ? sortedPicked : []);
     autoRouteModalityFromFile(first);
+
+    if (sortedPicked.length > 1) {
+      const rasterPanels: MriSlicePanel[] = sortedPicked
+        .filter((f) => /\.(png|jpg|jpeg|webp|bmp)$/i.test(f.name))
+        .map((f, idx) => ({
+          id: `img-${idx}-${f.name}`,
+          title: detectMriSequenceTag(f.name) !== 'MRI Volume' ? detectMriSequenceTag(f.name) : `MRI View ${idx + 1}`,
+          subtitle: f.name.slice(0, 22),
+          dataUrl: URL.createObjectURL(f),
+        }));
+      setMriPanels(rasterPanels);
+    } else {
+      setMriPanels([]);
+    }
   };
 
   const handleDrop = (e: React.DragEvent) => {
@@ -210,6 +224,9 @@ export const UploadPanel: React.FC<UploadPanelProps> = ({
 
     const formData = new FormData();
     formData.append('file', file);
+    if (mriVolumeFiles.length > 1) {
+      mriVolumeFiles.slice(0, 4).forEach((f) => formData.append('files', f));
+    }
     formData.append('modality', modality);
     formData.append('patient_id', patientId || 'PT-UNKNOWN');
     if (age) formData.append('age', age);
@@ -321,10 +338,10 @@ export const UploadPanel: React.FC<UploadPanelProps> = ({
                       ·{' '}
                       {isExtractingSlices
                         ? 'Extracting 4 side-by-side MRI views...'
-                        : mriPanels.length >= 4
-                        ? '4 side-by-side MRI slices ready'
+                        : mriPanels.length >= 2
+                        ? `${mriPanels.length} side-by-side MRI views ready (all sent to AI)`
                         : /\.(nii|nii\.gz|nrrd)$/i.test(file.name)
-                        ? '3D Volume (Auto Key-Slice)'
+                        ? '3D Volume (3-Plane Brain Analysis)'
                         : 'Ready for inference'}
                     </p>
                   </div>
@@ -344,7 +361,7 @@ export const UploadPanel: React.FC<UploadPanelProps> = ({
                 </button>
               </div>
 
-              {mriPanels.length >= 4 && (
+              {mriPanels.length >= 2 && (
                 <div className="grid grid-cols-4 gap-1.5 pt-2 border-t border-emerald-200/70">
                   {mriPanels.slice(0, 4).map((panel) => (
                     <div

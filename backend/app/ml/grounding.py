@@ -330,3 +330,78 @@ def run_grounding(pil_img: Image.Image, findings: List[dict]) -> dict:
         "heatmap_image_b64": encode_image_to_base64(heatmap),
         "grounded_findings_count": grounded_count,
     }
+
+
+def run_multi_panel_grounding(panel_items: List[dict]) -> dict:
+    """
+    Renders a multi-panel (e.g., 3-plane brain MRI or 4-sequence FLAIR/T1/T1ce/T2)
+    annotated bounding-box and heatmap composite grid.
+    """
+    if not panel_items:
+        return {"annotated_image_b64": "", "heatmap_image_b64": "", "grounded_findings_count": 0}
+
+    if len(panel_items) == 1:
+        item = panel_items[0]
+        return run_grounding(item["pil_img"], item.get("findings", []))
+
+    n = min(4, len(panel_items))
+    cols = 2 if n == 4 else n
+    rows = 2 if n == 4 else 1
+    tile_size = 384
+    header_h = 28
+    pad = 8
+
+    canvas_w = cols * tile_size + (cols + 1) * pad
+    canvas_h = rows * (tile_size + header_h) + (rows + 1) * pad
+    ann_canvas = Image.new("RGB", (canvas_w, canvas_h), (20, 18, 16))
+    hm_canvas = Image.new("RGB", (canvas_w, canvas_h), (20, 18, 16))
+    ann_draw = ImageDraw.Draw(ann_canvas)
+    hm_draw = ImageDraw.Draw(hm_canvas)
+    title_font = _try_load_font(13)
+
+    grounded_total = 0
+    for idx, item in enumerate(panel_items[:4]):
+        src = item["pil_img"].convert("RGB")
+        orig_w, orig_h = src.size
+        src_resized = src.copy()
+        src_resized.thumbnail((tile_size, tile_size), Image.Resampling.LANCZOS)
+        rw, rh = src_resized.size
+        sx = rw / float(max(1, orig_w))
+        sy = rh / float(max(1, orig_h))
+
+        p_findings = item.get("findings", [])
+        grounded_total += sum(
+            1 for f in p_findings if _get_bbox(f, rw, rh, scale_x=sx, scale_y=sy) is not None
+        )
+
+        try:
+            ann_tile = draw_bounding_boxes(src_resized, p_findings, scale_x=sx, scale_y=sy)
+        except Exception:
+            ann_tile = src_resized
+        try:
+            hm_tile = generate_attention_heatmap(src_resized, p_findings, scale_x=sx, scale_y=sy)
+        except Exception:
+            hm_tile = src_resized
+
+        r_idx = idx // cols
+        c_idx = idx % cols
+        ox = pad + c_idx * (tile_size + pad)
+        oy = pad + r_idx * (tile_size + header_h + pad)
+
+        # Header label bar
+        label = str(item.get("title") or f"View {idx + 1}")
+        for d in (ann_draw, hm_draw):
+            d.rectangle([ox, oy, ox + tile_size, oy + header_h], fill=(38, 34, 30))
+            d.text((ox + 10, oy + 6), label, fill=(255, 228, 225), font=title_font)
+
+        # Center resized scan tile cleanly inside tile_size x tile_size slot
+        px = ox + (tile_size - rw) // 2
+        py = oy + header_h + (tile_size - rh) // 2
+        ann_canvas.paste(ann_tile, (px, py))
+        hm_canvas.paste(hm_tile, (px, py))
+
+    return {
+        "annotated_image_b64": encode_image_to_base64(ann_canvas),
+        "heatmap_image_b64": encode_image_to_base64(hm_canvas),
+        "grounded_findings_count": grounded_total,
+    }

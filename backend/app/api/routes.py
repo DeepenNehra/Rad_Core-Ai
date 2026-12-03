@@ -188,13 +188,17 @@ async def get_me(current_user: UserRecord = Depends(get_current_user)) -> Dict[s
 @router.post(
     "/analyze",
     summary="Run Multimodal Medical Imaging Analysis",
-    description="Uploads a medical scan (DICOM or standard raster) and returns structured findings, radiology report, and clinical decision support.",
+    description="Uploads one scan or up to 4 multi-sequence MRI scans/volumes and returns grounded findings, radiology report, and clinical decision support.",
     response_class=JSONResponse,
 )
 async def analyze_study(
-    file: UploadFile = File(
-        ...,
-        description="Medical image/volume (.nii, .nii.gz, .nrrd, .dcm, .dicom, .ima, .tif, .tiff, .png, .jpg, .jpeg, .webp, .bmp)",
+    file: Optional[UploadFile] = File(
+        default=None,
+        description="Primary medical image/volume (.nii, .nii.gz, .nrrd, .dcm, .dicom, .ima, .tif, .tiff, .png, .jpg, .jpeg, .webp, .bmp)",
+    ),
+    files: Optional[List[UploadFile]] = File(
+        default=None,
+        description="Optional list of up to 4 scans/MRI sequences (e.g. FLAIR, T1, T1ce, T2) for combined multi-view fusion",
     ),
     modality: str = Form(default="X-Ray", description="Modality: X-Ray, CT, MRI, Ultrasound"),
     patient_id: Optional[str] = Form(default="PT-UNKNOWN", description="Patient identifier"),
@@ -205,31 +209,49 @@ async def analyze_study(
     db: Session = Depends(get_db),
     current_user: Optional[UserRecord] = Depends(get_optional_user),
 ) -> JSONResponse:
-    """Main multimodal analysis endpoint."""
-    filename = file.filename or "unknown_scan.png"
-    lower_filename = filename.lower()
-
-    if not any(lower_filename.endswith(ext) for ext in ALLOWED_EXTENSIONS):
+    """Main multimodal analysis endpoint (single scan or 4-sequence MRI fusion)."""
+    uploads: List[UploadFile] = []
+    if file is not None and file.filename:
+        uploads.append(file)
+    if files:
+        seen_names = {u.filename for u in uploads if u.filename}
+        for uf in files:
+            if uf is not None and uf.filename and uf.filename not in seen_names:
+                uploads.append(uf)
+                seen_names.add(uf.filename)
+    if not uploads:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Unsupported file format '{filename}'. Allowed formats: {', '.join(sorted(ALLOWED_EXTENSIONS))}",
+            detail="No scan file uploaded.",
         )
 
-    try:
-        file_bytes = await file.read()
-        if len(file_bytes) == 0:
+    uploads = uploads[:4]
+    parsed_items: List[tuple[bytes, str]] = []
+    for uf in uploads:
+        uf_name = uf.filename or "unknown_scan.png"
+        lower_uf = uf_name.lower()
+        if not any(lower_uf.endswith(ext) for ext in ALLOWED_EXTENSIONS):
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Uploaded file is empty (0 bytes).",
+                detail=f"Unsupported file format '{uf_name}'. Allowed formats: {', '.join(sorted(ALLOWED_EXTENSIONS))}",
             )
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.error(f"Failed to read file bytes: {e}")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Could not read upload payload: {str(e)}",
-        )
+        try:
+            uf_bytes = await uf.read()
+        except Exception as e:
+            logger.error(f"Failed to read file bytes: {e}")
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail=f"Could not read upload payload: {str(e)}",
+            )
+        if len(uf_bytes) == 0:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Uploaded file '{uf_name}' is empty (0 bytes).",
+            )
+        parsed_items.append((uf_bytes, uf_name))
+
+    file_bytes, filename = parsed_items[0]
+    extra_files = parsed_items[1:] if len(parsed_items) > 1 else None
 
     patient_info = {
         "patient_id": patient_id or "PT-UNKNOWN",
@@ -245,6 +267,7 @@ async def analyze_study(
             filename=filename,
             modality=modality,
             patient_info=patient_info,
+            extra_files=extra_files,
         )
 
         # Persist to DB (SQLite locally or PostgreSQL in cloud)

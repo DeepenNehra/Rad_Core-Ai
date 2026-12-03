@@ -2,7 +2,7 @@ import gzip
 import io
 import re
 import struct
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 from PIL import Image
@@ -172,10 +172,10 @@ def _select_best_volume_slice(vol: np.ndarray, z_axis: int = 2) -> Tuple[np.ndar
     return vol[:, :, best_idx], int(best_idx), int(nz)
 
 
-def _decode_nifti_bytes(file_bytes: bytes, filename: str) -> Tuple[np.ndarray, Dict[str, Any]]:
+def _decode_nifti_volume(file_bytes: bytes, filename: str) -> Tuple[np.ndarray, Dict[str, Any]]:
     """
     Zero-dependency parser for NIfTI-1 & NIfTI-2 (.nii and .nii.gz) 3D/4D medical volumes.
-    Automatically detects gzip compression and little/big endianness.
+    Returns the full 3D float32 volume and metadata.
     """
     raw = file_bytes
     if raw[:2] == b"\x1f\x8b" or filename.lower().endswith(".gz"):
@@ -203,7 +203,6 @@ def _decode_nifti_bytes(file_bytes: bytes, filename: str) -> Tuple[np.ndarray, D
         scl_slope, scl_inter = struct.unpack(f"{endian}2f", raw[112:120])
         magic = raw[344:348].decode("ascii", errors="ignore").strip("\x00")
     else:
-        # NIfTI-2 (540 bytes)
         datatype_code, bitpix = struct.unpack(f"{endian}2h", raw[12:16])
         dims = struct.unpack(f"{endian}8q", raw[16:80])
         pixdim = struct.unpack(f"{endian}8d", raw[104:168])
@@ -223,20 +222,13 @@ def _decode_nifti_bytes(file_bytes: bytes, filename: str) -> Tuple[np.ndarray, D
     if len(payload) < expected_voxels * np_dtype.itemsize:
         raise ValueError("Truncated NIfTI voxel payload.")
 
-    # NIfTI stores voxels in Fortran (column-major) order (X, Y, Z[, T])
     arr = np.frombuffer(payload, dtype=np_dtype).reshape(shape, order="F").astype(np.float32)
     if np.isfinite(scl_slope) and scl_slope not in (0.0, 1.0):
         arr = arr * float(scl_slope)
     if np.isfinite(scl_inter) and scl_inter != 0.0:
         arr = arr + float(scl_inter)
-
-    if arr.ndim == 2:
-        slice_2d, best_z, total_z = arr, 0, 1
-    else:
-        slice_2d, best_z, total_z = _select_best_volume_slice(arr, z_axis=2)
-
-    # Rotate 90 degrees CCW for canonical radiological axial display
-    slice_2d = np.rot90(slice_2d, k=1)
+    if arr.ndim > 3:
+        arr = arr[..., 0]
 
     seq_hint = _infer_sequence_hint(filename)
     spacing = tuple(round(float(pixdim[i]), 2) for i in range(1, min(4, len(pixdim))) if pixdim[i] > 0)
@@ -245,13 +237,25 @@ def _decode_nifti_bytes(file_bytes: bytes, filename: str) -> Tuple[np.ndarray, D
         "format": f"NIfTI ({magic or 'n+1'})",
         "is_volumetric": True,
         "volume_shape": [int(x) for x in shape[:3]],
-        "selected_slice": best_z + 1,
-        "total_slices": total_z,
         "voxel_spacing_mm": list(spacing) if spacing else None,
         "sequence": seq_hint,
         "contrast": bool(seq_hint and "Contrast" in seq_hint),
         "slice_thickness": spacing[2] if len(spacing) >= 3 else 1.0,
     }
+    return arr, nifti_meta
+
+
+def _decode_nifti_bytes(file_bytes: bytes, filename: str) -> Tuple[np.ndarray, Dict[str, Any]]:
+    """Extracts canonical best axial 2D slice from a NIfTI volume."""
+    arr, nifti_meta = _decode_nifti_volume(file_bytes, filename)
+    if arr.ndim == 2:
+        slice_2d, best_z, total_z = arr, 0, 1
+    else:
+        slice_2d, best_z, total_z = _select_best_volume_slice(arr, z_axis=2)
+
+    slice_2d = np.rot90(slice_2d, k=1)
+    nifti_meta["selected_slice"] = best_z + 1
+    nifti_meta["total_slices"] = total_z
     return slice_2d, nifti_meta
 
 
@@ -437,3 +441,73 @@ def load_and_preprocess_image(
     gray_img = pil_img.convert("L")
     norm_array = np.array(gray_img, dtype=np.float32) / 255.0
     return norm_array, pil_img, metadata
+
+
+def load_volumetric_brain_3splits(
+    file_bytes: bytes,
+    filename: str,
+) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
+    """
+    Extracts 3 orthogonal anatomical brain splits (Axial, Coronal, Sagittal)
+    from a 3D NIfTI (.nii/.nii.gz) MRI volume centered on peak lesion contrast.
+    Falls back to a single 2D slice entry for non-NIfTI / 2D inputs.
+    """
+    lower_name = filename.lower()
+    if not lower_name.endswith((".nii", ".nii.gz")):
+        norm_arr, pil_img, meta = load_and_preprocess_image(file_bytes, filename)
+        return ([{
+            "plane": "2D View",
+            "slice_idx": meta.get("selected_slice", 1),
+            "total_slices": meta.get("total_slices", 1),
+            "norm_array": norm_arr,
+            "pil_img": pil_img,
+        }], meta)
+
+    arr, meta = _decode_nifti_volume(file_bytes, filename)
+    meta["filename"] = filename
+    meta["is_dicom"] = False
+    meta["patient_id"] = "PT-UNKNOWN"
+    meta["age"] = None
+    meta["gender"] = "Unknown"
+    meta["photometric_interpretation"] = "MONOCHROME2"
+
+    if arr.ndim < 3 or min(arr.shape[:3]) < 4:
+        sl = np.rot90(arr if arr.ndim == 2 else arr[:, :, 0], k=1)
+        meta["original_size"] = (int(sl.shape[1]), int(sl.shape[0]))
+        meta["selected_slice"] = 1
+        meta["total_slices"] = 1
+        norm_arr, pil_img, meta = _finalize_slice_output(sl, meta)
+        return ([{
+            "plane": "Axial",
+            "slice_idx": 1,
+            "total_slices": 1,
+            "norm_array": norm_arr,
+            "pil_img": pil_img,
+        }], meta)
+
+    ax_raw, best_z, nz = _select_best_volume_slice(arr, z_axis=2)
+    cor_raw, best_y, ny = _select_best_volume_slice(arr, z_axis=1)
+    sag_raw, best_x, nx = _select_best_volume_slice(arr, z_axis=0)
+
+    meta["selected_slice"] = best_z + 1
+    meta["total_slices"] = nz
+    meta["original_size"] = (int(ax_raw.shape[0]), int(ax_raw.shape[1]))
+
+    plane_specs = [
+        ("Axial", np.rot90(ax_raw, k=1), best_z + 1, nz),
+        ("Coronal", np.rot90(cor_raw, k=1), best_y + 1, ny),
+        ("Sagittal", np.rot90(sag_raw, k=1), best_x + 1, nx),
+    ]
+
+    splits: List[Dict[str, Any]] = []
+    for plane_name, sl_2d, s_idx, s_tot in plane_specs:
+        p_norm, p_pil, _ = _finalize_slice_output(sl_2d, dict(meta))
+        splits.append({
+            "plane": plane_name,
+            "slice_idx": s_idx,
+            "total_slices": s_tot,
+            "norm_array": p_norm,
+            "pil_img": p_pil,
+        })
+
+    return splits, meta

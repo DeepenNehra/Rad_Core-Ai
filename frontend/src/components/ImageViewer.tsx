@@ -31,13 +31,15 @@ export const ImageViewer: React.FC<ImageViewerProps> = ({
   modality,
   mriPanels = [],
 }) => {
-  const hasQuadMri = mriPanels.length >= 4;
-  const [viewMode, setViewMode] = useState<'quad' | 'annotated' | 'heatmap' | 'split'>(
-    hasQuadMri ? 'quad' : 'annotated'
-  );
+  const hasQuadMri = mriPanels.length >= 2;
+  const [viewMode, setViewMode] = useState<'quad' | 'annotated' | 'heatmap' | 'split'>('annotated');
 
   React.useEffect(() => {
-    setViewMode(mriPanels.length >= 4 ? 'quad' : 'annotated');
+    if (grounding?.annotated_image_b64) {
+      setViewMode('annotated');
+    } else if (mriPanels.length >= 2) {
+      setViewMode('quad');
+    }
   }, [mriPanels.length, grounding?.annotated_image_b64]);
   const [zoom, setZoom] = useState<number>(1);
   const [brightness, setBrightness] = useState<number>(100);
