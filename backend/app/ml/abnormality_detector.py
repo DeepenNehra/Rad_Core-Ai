@@ -547,15 +547,18 @@ class AbnormalityDetector:
             precomputed_crops = None
             if mod_key == "X-Ray (Bone / Fracture)":
                 try:
-                    precomputed_crops = self._encode_interior_crops(pil_img, norm_feats)
+                    precomputed_crops = self._encode_interior_crops(pil_img, norm_feats, fine_grid=True)
                 except Exception as exc:
                     logger.warning("Bone multi-crop encoding skipped: %s", exc)
 
             raw_scored: List[Tuple[Dict[str, Any], Any]] = []
             ruled_out: List[str] = []
+            fx_c_feats = None
 
             for c in candidates:
                 c_feats = self._encode_texts(c["prompts"])
+                if fx_c_feats is None and "Acute Bone Fracture" in c["label"]:
+                    fx_c_feats = c_feats
                 sims = (img_feat @ c_feats.T).squeeze(0).cpu().numpy()
                 mean_sim = float(np.mean(sims))
                 prompt_std = float(np.std(sims)) if len(sims) > 1 else 0.03
@@ -597,6 +600,13 @@ class AbnormalityDetector:
 
             raw_scored.sort(key=lambda item: item[0]["confidence"], reverse=True)
             top_items = raw_scored[:3]
+
+            # Fuse BiomedCLIP fine-patch fracture signal with orthogonal cortical breaks
+            if mod_key == "X-Ray (Bone / Fracture)" and precomputed_crops is not None and fx_c_feats is not None:
+                try:
+                    self._refine_fracture_peaks_with_biomedclip(roi, precomputed_crops, fx_c_feats, pil_img.size)
+                except Exception as exc:
+                    logger.warning("Bone BiomedCLIP peak fusion fallback used: %s", exc)
 
             # Refine each abnormal finding's bounding box using batched BiomedCLIP patch saliency
             if top_items:
@@ -646,6 +656,18 @@ class AbnormalityDetector:
         x = max(4, min(int(round(fx * w)), max(4, w - bw - 4)))
         y = max(4, min(int(round(fy * h)), max(4, h - bh - 4)))
         return {"x": x, "y": y, "width": bw, "height": bh}
+
+    @staticmethod
+    def _box_blur(arr: np.ndarray, radius: int = 2) -> np.ndarray:
+        """Fast vectorized 2D uniform box blur using edge padding."""
+        k = 2 * radius + 1
+        p = np.pad(arr.astype(np.float32), radius, mode="edge")
+        h, w = arr.shape
+        acc = np.zeros((h, w), dtype=np.float32)
+        for dy in range(k):
+            for dx in range(k):
+                acc += p[dy:dy + h, dx:dx + w]
+        return acc / float(k * k)
 
     @staticmethod
     def _median_3x3(arr: np.ndarray) -> np.ndarray:
@@ -716,8 +738,9 @@ class AbnormalityDetector:
         self,
         pil_img: Image.Image,
         norm_feats: Any,
+        fine_grid: bool = False,
     ) -> Tuple[Any, Any, Dict[str, Any]]:
-        """Encode 3x3 overlapping anatomical crops inside usable scan bounds in one batch."""
+        """Encode overlapping anatomical crops inside usable scan bounds in one batch."""
         w, h = pil_img.size
         grid = 96
         g = np.asarray(
@@ -730,8 +753,12 @@ class AbnormalityDetector:
         int_w = (ix1 - ix0) / grid
         int_h = (iy1 - iy0) / grid
 
-        centers_n = [0.24, 0.50, 0.76]
-        crop_frac = 0.44
+        if fine_grid:
+            centers_n = [0.16, 0.38, 0.62, 0.84]
+            crop_frac = 0.30
+        else:
+            centers_n = [0.24, 0.50, 0.76]
+            crop_frac = 0.44
         crop_specs: List[Tuple[float, float, float, float]] = []
         crops_tensor = []
 
@@ -771,6 +798,171 @@ class AbnormalityDetector:
         }
         return crop_feats, patch_norm, info
 
+    def _extract_fracture_peaks(
+        self,
+        break_map: np.ndarray,
+        g_med: np.ndarray,
+        bone_core: np.ndarray,
+        panels: List[Tuple[int, int]],
+        bounds: Tuple[int, int, int, int],
+        img_size: Tuple[int, int],
+        bc_weight: Optional[np.ndarray] = None,
+    ) -> List[Dict[str, Any]]:
+        """Select genuine fracture break hotspots across all radiographic view panels."""
+        iy0, ix0, iy1, ix1 = bounds
+        grid = g_med.shape[0]
+        w, h = img_size
+        int_x0 = ix0 / grid
+        int_y0 = iy0 / grid
+        int_w = (ix1 - ix0) / grid
+        int_h = (iy1 - iy0) / grid
+
+        combined = break_map if bc_weight is None else break_map * bc_weight
+
+        def _win_mean(arr: np.ndarray, y0: int, x0: int, y1: int, x1: int) -> float:
+            y0c, y1c = max(iy0, y0), min(iy1, y1)
+            x0c, x1c = max(ix0, x0), min(ix1, x1)
+            if y1c <= y0c or x1c <= x0c:
+                return 0.0
+            return float(np.mean(arr[y0c:y1c, x0c:x1c]))
+
+        panel_candidates: List[List[Tuple[float, int, int]]] = []
+        global_top = 0.0
+        for px_start, px_end in panels:
+            cands: List[Tuple[float, int, int]] = []
+            x_lo = max(px_start + 3, 6)
+            x_hi = min(px_end - 3, grid - 6)
+            for py in range(max(iy0 + 5, 10), min(iy1 - 5, 88), 2):
+                for px in range(x_lo, x_hi, 2):
+                    bone_density = _win_mean(g_med, py - 4, px - 4, py + 4, px + 4)
+                    valid_frac = _win_mean(bone_core, py - 4, px - 4, py + 4, px + 4)
+                    if bone_density < 0.36 or valid_frac < 0.24:
+                        continue
+                    score = _win_mean(combined, py - 4, px - 4, py + 4, px + 4)
+                    cands.append((score, py, px))
+            cands.sort(key=lambda t: t[0], reverse=True)
+            if cands:
+                global_top = max(global_top, cands[0][0])
+            panel_candidates.append(cands)
+
+        selected_peaks: List[Tuple[float, int, int]] = []
+        min_sep = 22.0
+
+        # 1) Always check top candidate in every radiographic view panel (e.g. AP + Lateral dual view)
+        for cands in panel_candidates:
+            if not cands:
+                continue
+            sc, py, px = cands[0]
+            if sc >= global_top * 0.45:
+                selected_peaks.append((sc, py, px))
+
+        # 2) Add extra distinct fracture breaks within panels only if they are genuinely strong (>82% of top)
+        for cands in panel_candidates:
+            if not cands:
+                continue
+            panel_top = cands[0][0]
+            for sc, py, px in cands[1:]:
+                if sc < global_top * 0.82 or sc < panel_top * 0.82:
+                    break
+                if any(((py - sy) ** 2 + (px - sx) ** 2) ** 0.5 < min_sep for _, sy, sx in selected_peaks):
+                    continue
+                selected_peaks.append((sc, py, px))
+                if len(selected_peaks) >= 4:
+                    break
+
+        selected_peaks.sort(key=lambda t: t[0], reverse=True)
+        selected_peaks = selected_peaks[:4]
+        if not selected_peaks:
+            selected_peaks = [(1.0, (iy0 + iy1) // 2, (ix0 + ix1) // 2)]
+
+        # Compact tight box proportional to single vs dual-panel geometry
+        num_panels = max(1, len(panels))
+        box_w = max(0.14, min((int_w / num_panels) * 0.42, 0.20))
+        box_h = max(0.13, min(int_h * 0.20, 0.17))
+
+        fracture_peaks: List[Dict[str, Any]] = []
+        for sc, py, px in selected_peaks:
+            fx = max(int_x0 + 0.01, min(px / grid - box_w * 0.5, int_x0 + int_w - box_w - 0.01))
+            fy = max(int_y0 + 0.01, min(py / grid - box_h * 0.5, int_y0 + int_h - box_h - 0.01))
+            fracture_peaks.append({
+                "score": float(sc),
+                "box": self._scale_box(w, h, fx, fy, box_w, box_h),
+            })
+        return fracture_peaks
+
+    def _refine_fracture_peaks_with_biomedclip(
+        self,
+        roi: Dict[str, Any],
+        precomputed_crops: Tuple[Any, Any, Dict[str, Any]],
+        fx_c_feats: Any,
+        img_size: Tuple[int, int],
+    ) -> None:
+        """Weight cortical break energy by BiomedCLIP local fracture patch margin and re-pick peaks."""
+        break_map = roi.get("break_map")
+        g_med = roi.get("g_med")
+        bone_core = roi.get("bone_core")
+        panels = roi.get("panels")
+        bounds = roi.get("bounds")
+        if break_map is None or g_med is None or bone_core is None or not panels or not bounds:
+            return
+
+        crop_feats, patch_norm, info = precomputed_crops
+        grid = info["grid"]
+        crop_specs = info["crop_specs"]
+
+        with torch.no_grad():
+            fx_sims = (crop_feats @ fx_c_feats.T).mean(dim=-1).cpu().numpy()
+        margins = fx_sims - patch_norm
+
+        bc_sum = np.zeros((grid, grid), dtype=np.float32)
+        bc_cnt = np.zeros((grid, grid), dtype=np.float32)
+        for idx, (fx0, fy0, fw_n, fh_n) in enumerate(crop_specs):
+            gy0 = max(0, int(round(fy0 * grid)))
+            gy1 = min(grid, int(round((fy0 + fh_n) * grid)))
+            gx0 = max(0, int(round(fx0 * grid)))
+            gx1 = min(grid, int(round((fx0 + fw_n) * grid)))
+            # Soft weight: patches scoring clearly positive fracture get >1.0, intact normal patches get 0.35
+            m = float(margins[idx])
+            w_patch = float(np.clip(0.55 + m * 6.0, 0.25, 1.65))
+            bc_sum[gy0:gy1, gx0:gx1] += w_patch
+            bc_cnt[gy0:gy1, gx0:gx1] += 1.0
+
+        bc_weight = np.ones((grid, grid), dtype=np.float32)
+        mask = bc_cnt > 0
+        bc_weight[mask] = bc_sum[mask] / bc_cnt[mask]
+
+        fracture_peaks = self._extract_fracture_peaks(
+            break_map=break_map,
+            g_med=g_med,
+            bone_core=bone_core,
+            panels=panels,
+            bounds=bounds,
+            img_size=img_size,
+            bc_weight=bc_weight,
+        )
+        roi["fracture_peaks"] = fracture_peaks
+        roi["primary"] = fracture_peaks[0]["box"]
+        roi["secondary"] = fracture_peaks[1]["box"] if len(fracture_peaks) > 1 else fracture_peaks[0]["box"]
+        combined = break_map * bc_weight
+        max_comb = float(np.max(combined)) or 1.0
+        roi["saliency_map"] = combined / max_comb
+
+    @staticmethod
+    def _boxes_close_or_overlapping(a: Dict[str, Any], b: Dict[str, Any], min_dim: int) -> bool:
+        ax0, ay0 = a["x"], a["y"]
+        ax1, ay1 = ax0 + a["width"], ay0 + a["height"]
+        bx0, by0 = b["x"], b["y"]
+        bx1, by1 = bx0 + b["width"], by0 + b["height"]
+        ix0, iy0 = max(ax0, bx0), max(ay0, by0)
+        ix1, iy1 = min(ax1, bx1), min(ay1, by1)
+        inter = max(0, ix1 - ix0) * max(0, iy1 - iy0)
+        area_min = max(1, min(a["width"] * a["height"], b["width"] * b["height"]))
+        if inter / area_min > 0.22:
+            return True
+        acx, acy = (ax0 + ax1) * 0.5, (ay0 + ay1) * 0.5
+        bcx, bcy = (bx0 + bx1) * 0.5, (by0 + by1) * 0.5
+        return ((acx - bcx) ** 2 + (acy - bcy) ** 2) ** 0.5 < max(24.0, 0.16 * min_dim)
+
     def _expand_multi_fracture_findings(
         self,
         scored: List[Dict[str, Any]],
@@ -779,7 +971,8 @@ class AbnormalityDetector:
     ) -> List[Dict[str, Any]]:
         """
         Ensure every distinct cortical fracture peak (e.g. dual-view AP/Lateral or multiple
-        finger/shaft breaks) receives its own grounded finding and bounding box.
+        finger/shaft breaks) receives its own grounded finding and bounding box without
+        stacking redundant joint-dislocation boxes directly over fracture sites.
         """
         peaks = roi.get("fracture_peaks") or []
         if not peaks:
@@ -799,17 +992,20 @@ class AbnormalityDetector:
             return scored
 
         base_fx = scored[fx_idx]
-        w, _ = img_size
+        w, h = img_size
+        min_dim = min(w, h)
         base_fx["bounding_box"] = peaks[0]["box"]
         cx0 = peaks[0]["box"]["x"] + peaks[0]["box"]["width"] * 0.5
         view_side = "Left / Lateral Aspect" if cx0 < w * 0.45 else "Right / AP Aspect" if cx0 > w * 0.55 else "Central Osseous Shaft"
         base_fx["anatomical_location"] = f"Fracture Site 1 — {view_side}"
 
         extra_findings: List[Dict[str, Any]] = []
+        used_boxes: List[Dict[str, Any]] = [peaks[0]["box"]]
         for idx, pk in enumerate(peaks[1:4], start=2):
             cx = pk["box"]["x"] + pk["box"]["width"] * 0.5
             side_lbl = "Left / Lateral Aspect" if cx < w * 0.45 else "Right / AP Aspect" if cx > w * 0.55 else "Distal Osseous Region"
             site_conf = round(max(0.55, float(base_fx["confidence"]) * (0.97 - 0.03 * (idx - 2))), 3)
+            used_boxes.append(pk["box"])
             extra_findings.append({
                 "id": f"{base_fx['id']}-SITE{idx}",
                 "label": f"{base_fx['label'].split('(')[0].strip()} (Site {idx})",
@@ -822,7 +1018,19 @@ class AbnormalityDetector:
                 "is_critical": base_fx["is_critical"],
             })
 
-        out = [base_fx] + extra_findings + [f for i, f in enumerate(scored) if i != fx_idx]
+        # Keep secondary non-fracture findings only if clearly distinct and spatially non-overlapping
+        other_findings: List[Dict[str, Any]] = []
+        for i, f in enumerate(scored):
+            if i == fx_idx:
+                continue
+            bb = f.get("bounding_box")
+            if bb is not None and any(self._boxes_close_or_overlapping(bb, ub, min_dim) for ub in used_boxes):
+                continue
+            if float(f.get("confidence", 0.0)) < 0.70 and ("Fracture" in f.get("label", "") or "Dislocation" in f.get("label", "")):
+                continue
+            other_findings.append(f)
+
+        out = [base_fx] + extra_findings + other_findings
         return out[:4]
 
     def _refine_boxes_with_biomedclip(
@@ -1008,57 +1216,62 @@ class AbnormalityDetector:
                     if float(np.mean(nb_bone)) >= 0.28 and float(np.mean(nb_env)) >= 0.62:
                         bone_core[py, px] = 1.0
 
-            # Emphasize cortical discontinuities (fracture step-offs / breaks along dense white bone)
-            saliency_map = grad_clean * bone_core
+            # Emphasize multi-directional cortical discontinuities (step-offs, transverse/oblique clefts,
+            # jagged fragments) via structure-tensor minor eigenvalue + radiolucent bone clefts.
+            jxx = self._box_blur(gx * gx, radius=2)
+            jyy = self._box_blur(gy * gy, radius=2)
+            jxy = self._box_blur(gx * gy, radius=2)
+            disc = np.sqrt(np.maximum(0.0, (jxx - jyy) ** 2 + 4.0 * (jxy ** 2)))
+            lambda_2 = np.maximum(0.0, 0.5 * ((jxx + jyy) - disc))
+            lambda_2_norm = lambda_2 / (float(np.max(lambda_2)) + 1e-6)
 
-            # Evaluate candidate windows and run NMS to detect EVERY fracture peak (up to 4)
-            cand_peaks: List[Tuple[float, int, int]] = []
-            for py in range(max(iy0 + 5, 10), min(iy1 - 5, 88), 2):
-                for px in range(max(ix0 + 4, 8), min(ix1 - 4, 88), 2):
-                    bone_density = _win_mean(g_med, py - 4, px - 4, py + 4, px + 4)
-                    valid_frac = _win_mean(bone_core, py - 4, px - 4, py + 4, px + 4)
-                    if bone_density < 0.36 or valid_frac < 0.25:
-                        continue
-                    edge_discontinuity = _win_mean(saliency_map, py - 4, px - 4, py + 4, px + 4)
-                    score = 0.78 * edge_discontinuity + 0.22 * bone_density
-                    cand_peaks.append((score, py, px))
+            g_smooth7 = self._box_blur(g_med, radius=3)
+            cleft_map = np.maximum(0.0, g_smooth7 - g_med) * bone_core
+            cleft_norm = cleft_map / (float(np.max(cleft_map)) + 1e-6)
 
-            # Keep primary peak plus genuine secondary fracture breaks (>= 74% of primary strength)
-            cand_peaks.sort(key=lambda t: t[0], reverse=True)
-            selected_peaks: List[Tuple[float, int, int]] = []
-            min_sep = 20.0  # minimum grid separation (~21% of image) between fracture sites
-            top_score = cand_peaks[0][0] if cand_peaks else 0.0
+            break_map = grad_clean * bone_core * (0.20 + 3.5 * lambda_2_norm + 1.8 * cleft_norm)
 
-            for sc, py, px in cand_peaks:
-                if sc < top_score * 0.74:
-                    break
-                if any(((py - sy) ** 2 + (px - sx) ** 2) ** 0.5 < min_sep for _, sy, sx in selected_peaks):
-                    continue
-                selected_peaks.append((sc, py, px))
-                if len(selected_peaks) >= 3:
-                    break
+            # Detect dual-view vertical split panels (white divider line or dark inter-limb gap)
+            panels: List[Tuple[int, int]] = [(ix0, ix1)]
+            mid_div = [c for c in divider_cols if ix0 + 12 <= c <= ix1 - 12]
+            if mid_div:
+                dc_lo, dc_hi = min(mid_div), max(mid_div)
+                if (dc_lo - ix0 >= 16 and ix1 - (dc_hi + 1) >= 16
+                        and np.sum(bone_core[iy0:iy1, ix0:dc_lo]) >= 25
+                        and np.sum(bone_core[iy0:iy1, dc_hi + 1:ix1]) >= 25):
+                    panels = [(ix0, dc_lo), (dc_hi + 1, ix1)]
+            else:
+                col_bone = np.mean(bone_core[iy0:iy1, :], axis=0)
+                c_mid_lo = ix0 + max(12, int(0.25 * (ix1 - ix0)))
+                c_mid_hi = ix1 - max(12, int(0.25 * (ix1 - ix0)))
+                if c_mid_hi > c_mid_lo + 4:
+                    best_gap = int(c_mid_lo + np.argmin(col_bone[c_mid_lo:c_mid_hi]))
+                    if float(col_bone[best_gap]) < 0.03:
+                        if np.sum(bone_core[iy0:iy1, ix0:best_gap]) >= 30 and np.sum(bone_core[iy0:iy1, best_gap + 1:ix1]) >= 30:
+                            panels = [(ix0, best_gap), (best_gap + 1, ix1)]
 
-            if not selected_peaks:
-                selected_peaks = [(1.0, (iy0 + iy1) // 2, (ix0 + ix1) // 2)]
+            fracture_peaks = self._extract_fracture_peaks(
+                break_map=break_map,
+                g_med=g_med,
+                bone_core=bone_core,
+                panels=panels,
+                bounds=(iy0, ix0, iy1, ix1),
+                img_size=(w, h),
+                bc_weight=None,
+            )
 
-            box_w = max(0.15, min(int_w * 0.28, 0.21))
-            box_h = max(0.14, min(int_h * 0.22, 0.18))
-            fracture_peaks: List[Dict[str, Any]] = []
-            for sc, py, px in selected_peaks:
-                fx = max(int_x0 + 0.01, min(px / grid - box_w * 0.5, int_x0 + int_w - box_w - 0.01))
-                fy = max(int_y0 + 0.01, min(py / grid - box_h * 0.5, int_y0 + int_h - box_h - 0.01))
-                fracture_peaks.append({
-                    "score": sc,
-                    "box": self._scale_box(w, h, fx, fy, box_w, box_h),
-                })
-
-            max_sal = float(np.max(saliency_map)) or 1.0
+            max_sal = float(np.max(break_map)) or 1.0
             return {
                 "primary": fracture_peaks[0]["box"],
                 "secondary": fracture_peaks[1]["box"] if len(fracture_peaks) > 1 else fracture_peaks[0]["box"],
                 "fracture_peaks": fracture_peaks,
+                "panels": panels,
+                "break_map": break_map,
+                "g_med": g_med,
+                "bone_core": bone_core,
+                "bounds": (iy0, ix0, iy1, ix1),
                 "primary_location": "Focal Cortical Disruption / Bone Alignment Zone",
-                "saliency_map": saliency_map / max_sal,
+                "saliency_map": break_map / max_sal,
             }
 
         if mod_key == "MRI":

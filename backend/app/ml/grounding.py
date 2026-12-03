@@ -145,6 +145,7 @@ def draw_bounding_boxes(
 
     drawn = 0
     placed_chips: List[Tuple[int, int, int, int]] = []
+    pending_labels: List[Tuple[int, int, int, int, Tuple[int, int, int], str, int, int]] = []
     for finding in findings:
         coords = _get_bbox(finding, w, h, scale_x=scale_x, scale_y=scale_y)
         if coords is None:
@@ -159,7 +160,7 @@ def draw_bounding_boxes(
 
         colour = _get_finding_colour(finding)
 
-        # Crisp dark contrast outer stroke + coloured rectangle
+        # Pass 1: crisp dark contrast outer stroke + coloured rectangle
         draw.rectangle(
             [x0 - line_width, y0 - line_width, x1 + line_width, y1 + line_width],
             outline=(15, 23, 42),
@@ -170,7 +171,7 @@ def draw_bounding_boxes(
                 outline=colour,
             )
 
-        # Build concise label text
+        # Queue label chip placement for Pass 2 so no later box cuts across label text
         label_text = finding.get("label", "Finding")
         short_label = label_text.split("(")[0].strip()
         confidence = float(finding.get("confidence", 0.0))
@@ -188,7 +189,6 @@ def draw_bounding_boxes(
         chip_w = min(w - 4, text_w + pad_x * 2)
         chip_h = text_h + pad_y * 2
 
-        # Candidate vertical slots: above box, below box, inside top, or stepped down
         chip_x0 = max(2, min(x0, w - chip_w - 2))
         candidates_y = []
         if y0 >= chip_h + 3:
@@ -213,11 +213,14 @@ def draw_bounding_boxes(
         chip_x1 = min(w - 1, chip_x0 + chip_w)
         chip_y1 = min(h - 1, chip_y0 + chip_h)
         placed_chips.append((chip_x0, chip_y0, chip_x1, chip_y1))
-
-        draw.rectangle([chip_x0, chip_y0, chip_x1, chip_y1], fill=colour)
-        draw.text((chip_x0 + pad_x, chip_y0 + pad_y - 1), display_text, fill=(255, 255, 255), font=font)
+        pending_labels.append((chip_x0, chip_y0, chip_x1, chip_y1, colour, display_text, pad_x, pad_y))
 
         drawn += 1
+
+    # Pass 2: draw all label chips above all bounding box outlines
+    for chip_x0, chip_y0, chip_x1, chip_y1, colour, display_text, pad_x, pad_y in pending_labels:
+        draw.rectangle([chip_x0, chip_y0, chip_x1, chip_y1], fill=colour)
+        draw.text((chip_x0 + pad_x, chip_y0 + pad_y - 1), display_text, fill=(255, 255, 255), font=font)
 
     logger.debug("Drew %d bounding boxes on image (%dx%d).", drawn, w, h)
     return annotated
