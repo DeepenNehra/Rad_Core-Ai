@@ -785,11 +785,16 @@ class AbnormalityDetector:
         if not peaks:
             return scored
 
-        # Find the primary fracture/dislocation finding (prefer Acute Fracture)
+        # Prefer Acute Bone Fracture if scored alongside Joint Dislocation (displaced shaft/cortex breaks)
         fx_idx = next(
-            (i for i, f in enumerate(scored) if "Fracture" in f.get("label", "") or "Dislocation" in f.get("label", "")),
+            (i for i, f in enumerate(scored) if "Acute Bone Fracture" in f.get("label", "")),
             None,
         )
+        if fx_idx is None:
+            fx_idx = next(
+                (i for i, f in enumerate(scored) if "Fracture" in f.get("label", "") or "Dislocation" in f.get("label", "")),
+                None,
+            )
         if fx_idx is None:
             return scored
 
@@ -1018,18 +1023,19 @@ class AbnormalityDetector:
                     score = 0.78 * edge_discontinuity + 0.22 * bone_density
                     cand_peaks.append((score, py, px))
 
+            # Keep primary peak plus genuine secondary fracture breaks (>= 74% of primary strength)
             cand_peaks.sort(key=lambda t: t[0], reverse=True)
             selected_peaks: List[Tuple[float, int, int]] = []
-            min_sep = 16.0  # minimum grid separation (~17% of image) between fracture sites
+            min_sep = 20.0  # minimum grid separation (~21% of image) between fracture sites
             top_score = cand_peaks[0][0] if cand_peaks else 0.0
 
             for sc, py, px in cand_peaks:
-                if sc < top_score * 0.56:
+                if sc < top_score * 0.74:
                     break
                 if any(((py - sy) ** 2 + (px - sx) ** 2) ** 0.5 < min_sep for _, sy, sx in selected_peaks):
                     continue
                 selected_peaks.append((sc, py, px))
-                if len(selected_peaks) >= 4:
+                if len(selected_peaks) >= 3:
                     break
 
             if not selected_peaks:
