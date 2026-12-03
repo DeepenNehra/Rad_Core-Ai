@@ -42,11 +42,18 @@ def _get_finding_colour(finding: dict) -> Tuple[int, int, int]:
     return _COLOUR_DEFAULT
 
 
-def _get_bbox(finding: dict, img_width: int, img_height: int) -> Optional[Tuple[int, int, int, int]]:
+def _get_bbox(
+    finding: dict,
+    img_width: int,
+    img_height: int,
+    scale_x: float = 1.0,
+    scale_y: float = 1.0,
+) -> Optional[Tuple[int, int, int, int]]:
     """
     Extract (x0, y0, x1, y1) pixel coordinates from a finding.
 
-    Accepts both absolute pixel boxes and normalised [0,1] boxes.
+    Accepts both absolute pixel boxes (optionally scaled when the display
+    image was resized) and normalised [0,1] boxes.
     Returns None when no bounding-box information is present.
     """
     bbox = finding.get("bounding_box") or finding.get("bbox")
@@ -70,20 +77,24 @@ def _get_bbox(finding: dict, img_width: int, img_height: int) -> Optional[Tuple[
     else:
         return None
 
-    # Normalise fractional coordinates → pixels
-    if all(0.0 <= v <= 1.0 for v in (x0, y0, x1, y1)):
-        x0 = int(x0 * img_width)
-        y0 = int(y0 * img_height)
-        x1 = int(x1 * img_width)
-        y1 = int(y1 * img_height)
+    # Normalise fractional coordinates -> pixels, or scale pixel boxes when thumbnailed
+    if all(0.0 <= float(v) <= 1.0 for v in (x0, y0, x1, y1)):
+        x0 = int(round(float(x0) * img_width))
+        y0 = int(round(float(y0) * img_height))
+        x1 = int(round(float(x1) * img_width))
+        y1 = int(round(float(y1) * img_height))
     else:
-        x0, y0, x1, y1 = int(x0), int(y0), int(x1), int(y1)
+        x0 = int(round(float(x0) * scale_x))
+        y0 = int(round(float(y0) * scale_y))
+        x1 = int(round(float(x1) * scale_x))
+        y1 = int(round(float(y1) * scale_y))
 
-    # Clamp
-    x0 = max(0, min(x0, img_width - 1))
-    y0 = max(0, min(y0, img_height - 1))
-    x1 = max(x0 + 1, min(x1, img_width))
-    y1 = max(y0 + 1, min(y1, img_height))
+    bw = max(16, x1 - x0)
+    bh = max(16, y1 - y0)
+    x0 = max(2, min(x0, max(2, img_width - bw - 2)))
+    y0 = max(2, min(y0, max(2, img_height - bh - 2)))
+    x1 = min(img_width - 2, x0 + bw)
+    y1 = min(img_height - 2, y0 + bh)
 
     return x0, y0, x1, y1
 
@@ -110,35 +121,49 @@ def _try_load_font(size: int = 14) -> ImageFont.ImageFont:
 # ---------------------------------------------------------------------------
 
 
-def draw_bounding_boxes(pil_img: Image.Image, findings: List[dict]) -> Image.Image:
+def _boxes_overlap(a: Tuple[int, int, int, int], b: Tuple[int, int, int, int]) -> bool:
+    return not (a[2] <= b[0] or a[0] >= b[2] or a[3] <= b[1] or a[1] >= b[3])
+
+
+def draw_bounding_boxes(
+    pil_img: Image.Image,
+    findings: List[dict],
+    scale_x: float = 1.0,
+    scale_y: float = 1.0,
+) -> Image.Image:
     """
-    Draw colour-coded bounding boxes and non-clipping labels on *pil_img*.
+    Draw colour-coded bounding boxes and non-clipping, non-overlapping labels on *pil_img*.
     """
     annotated = pil_img.convert("RGB").copy()
     draw = ImageDraw.Draw(annotated)
     w, h = annotated.size
 
     min_dim = max(1, min(w, h))
-    line_width = max(2, min(5, min_dim // 140))
-    font_size = max(11, min(20, min_dim // 28))
+    line_width = max(2, min(4, min_dim // 150))
+    font_size = max(11, min(18, min_dim // 30))
     font = _try_load_font(font_size)
 
     drawn = 0
+    placed_chips: List[Tuple[int, int, int, int]] = []
     for finding in findings:
-        coords = _get_bbox(finding, w, h)
+        coords = _get_bbox(finding, w, h, scale_x=scale_x, scale_y=scale_y)
         if coords is None:
             continue
 
         x0, y0, x1, y1 = coords
         # Clamp inside canvas margin so borders are never clipped at edges
-        x0 = max(line_width, min(x0, w - line_width - 10))
-        y0 = max(line_width, min(y0, h - line_width - 10))
-        x1 = max(x0 + 10, min(x1, w - line_width - 1))
-        y1 = max(y0 + 10, min(y1, h - line_width - 1))
+        x0 = max(line_width + 1, min(x0, w - line_width - 16))
+        y0 = max(line_width + 1, min(y0, h - line_width - 16))
+        x1 = max(x0 + 16, min(x1, w - line_width - 2))
+        y1 = max(y0 + 16, min(y1, h - line_width - 2))
 
         colour = _get_finding_colour(finding)
 
-        # Draw crisp thick rectangle
+        # Crisp dark contrast outer stroke + coloured rectangle
+        draw.rectangle(
+            [x0 - line_width, y0 - line_width, x1 + line_width, y1 + line_width],
+            outline=(15, 23, 42),
+        )
         for offset in range(line_width):
             draw.rectangle(
                 [x0 - offset, y0 - offset, x1 + offset, y1 + offset],
@@ -160,20 +185,34 @@ def draw_bounding_boxes(pil_img: Image.Image, findings: List[dict]) -> Image.Ima
 
         pad_x = 6
         pad_y = 4
-        chip_w = text_w + pad_x * 2
+        chip_w = min(w - 4, text_w + pad_x * 2)
         chip_h = text_h + pad_y * 2
 
-        # Keep chip inside horizontal & vertical bounds
-        chip_x0 = max(0, min(x0, w - chip_w - 1))
-        if y0 >= chip_h + 2:
-            chip_y0 = y0 - chip_h - 1
-        elif y1 + chip_h + 2 <= h:
-            chip_y0 = y1 + 1
-        else:
-            chip_y0 = max(0, y0 + 2)
+        # Candidate vertical slots: above box, below box, inside top, or stepped down
+        chip_x0 = max(2, min(x0, w - chip_w - 2))
+        candidates_y = []
+        if y0 >= chip_h + 3:
+            candidates_y.append(y0 - chip_h - 2)
+        if y1 + chip_h + 3 <= h:
+            candidates_y.append(y1 + 2)
+        candidates_y.append(max(2, y0 + 3))
 
-        chip_x1 = min(w, chip_x0 + chip_w)
-        chip_y1 = min(h, chip_y0 + chip_h)
+        chip_y0 = candidates_y[0]
+        for cy in candidates_y:
+            cand = (chip_x0, cy, min(w - 1, chip_x0 + chip_w), min(h - 1, cy + chip_h))
+            if not any(_boxes_overlap(cand, prev) for prev in placed_chips):
+                chip_y0 = cy
+                break
+        else:
+            while any(
+                _boxes_overlap((chip_x0, chip_y0, chip_x0 + chip_w, chip_y0 + chip_h), prev)
+                for prev in placed_chips
+            ) and chip_y0 + chip_h + 4 < h:
+                chip_y0 += chip_h + 3
+
+        chip_x1 = min(w - 1, chip_x0 + chip_w)
+        chip_y1 = min(h - 1, chip_y0 + chip_h)
+        placed_chips.append((chip_x0, chip_y0, chip_x1, chip_y1))
 
         draw.rectangle([chip_x0, chip_y0, chip_x1, chip_y1], fill=colour)
         draw.text((chip_x0 + pad_x, chip_y0 + pad_y - 1), display_text, fill=(255, 255, 255), font=font)
@@ -184,7 +223,12 @@ def draw_bounding_boxes(pil_img: Image.Image, findings: List[dict]) -> Image.Ima
     return annotated
 
 
-def generate_attention_heatmap(pil_img: Image.Image, findings: List[dict]) -> Image.Image:
+def generate_attention_heatmap(
+    pil_img: Image.Image,
+    findings: List[dict],
+    scale_x: float = 1.0,
+    scale_y: float = 1.0,
+) -> Image.Image:
     """
     Generate a semi-transparent Gaussian-blurred heatmap overlay.
 
@@ -213,7 +257,7 @@ def generate_attention_heatmap(pil_img: Image.Image, findings: List[dict]) -> Im
 
     any_drawn = False
     for finding in findings:
-        coords = _get_bbox(finding, w, h)
+        coords = _get_bbox(finding, w, h, scale_x=scale_x, scale_y=scale_y)
         if coords is None:
             continue
 
@@ -254,26 +298,29 @@ def run_grounding(pil_img: Image.Image, findings: List[dict]) -> dict:
     Full grounding pipeline: annotate + heatmap + base64 encode.
     """
     working_img = pil_img.convert("RGB").copy()
+    orig_w, orig_h = working_img.size
     if max(working_img.size) > 768:
         working_img.thumbnail((768, 768), Image.Resampling.LANCZOS)
 
     w, h = working_img.size
+    scale_x = w / float(max(1, orig_w))
+    scale_y = h / float(max(1, orig_h))
 
     # Count how many findings actually have spatial information
     grounded_count = sum(
-        1 for f in findings if _get_bbox(f, w, h) is not None
+        1 for f in findings if _get_bbox(f, w, h, scale_x=scale_x, scale_y=scale_y) is not None
     )
 
     # Annotated image
     try:
-        annotated = draw_bounding_boxes(working_img, findings)
+        annotated = draw_bounding_boxes(working_img, findings, scale_x=scale_x, scale_y=scale_y)
     except Exception as exc:
         logger.warning("draw_bounding_boxes failed: %s — returning original.", exc)
         annotated = working_img
 
     # Heatmap image
     try:
-        heatmap = generate_attention_heatmap(working_img, findings)
+        heatmap = generate_attention_heatmap(working_img, findings, scale_x=scale_x, scale_y=scale_y)
     except Exception as exc:
         logger.warning("generate_attention_heatmap failed: %s — returning original.", exc)
         heatmap = working_img

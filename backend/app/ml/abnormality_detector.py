@@ -544,7 +544,7 @@ class AbnormalityDetector:
             norm_sim = float(np.mean((img_feat @ norm_feats.T).squeeze(0).cpu().numpy()))
 
             roi = self._localize_scan_regions(pil_img, mod_key)
-            scored: List[Dict[str, Any]] = []
+            raw_scored: List[Tuple[Dict[str, Any], Any]] = []
             ruled_out: List[str] = []
 
             for c in candidates:
@@ -561,21 +561,34 @@ class AbnormalityDetector:
                 epistemic_unc = float(np.clip(0.04 + prompt_std * 4.5 + (1.0 - abs(prob - 0.5) * 2.0) * 0.25, 0.03, 0.55))
 
                 if prob >= 0.54:
-                    scored.append({
-                        "id": c["id"],
-                        "label": c["label"],
-                        "anatomical_location": roi.get("primary_location") or roi.get("location") or MODALITY_KNOWLEDGE_BASE[mod_key]["anatomical_mappings"].get(c["label"], "Target Anatomical Region"),
-                        "confidence": round(prob, 3),
-                        "uncertainty": round(epistemic_unc, 3),
-                        "severity": c["severity"],
-                        "bounding_box": roi["primary"] if len(scored) == 0 else roi.get("secondary", roi["primary"]),
-                        "evidence_text": c["evidence"],
-                        "is_critical": c["is_critical"],
-                    })
+                    raw_scored.append((
+                        {
+                            "id": c["id"],
+                            "label": c["label"],
+                            "anatomical_location": self._resolve_anatomical_location(mod_key, c["label"], roi),
+                            "confidence": round(prob, 3),
+                            "uncertainty": round(epistemic_unc, 3),
+                            "severity": c["severity"],
+                            "bounding_box": roi["primary"] if len(raw_scored) == 0 else roi.get("secondary", roi["primary"]),
+                            "evidence_text": c["evidence"],
+                            "is_critical": c["is_critical"],
+                        },
+                        c_feats,
+                    ))
                 else:
                     ruled_out.append(f"{c['label']}: Negative ({(1.0 - prob) * 100:.1f}% normal)")
 
-            scored.sort(key=lambda x: x["confidence"], reverse=True)
+            raw_scored.sort(key=lambda item: item[0]["confidence"], reverse=True)
+            top_items = raw_scored[:3]
+
+            # Refine each abnormal finding's bounding box using batched BiomedCLIP patch saliency
+            if top_items:
+                try:
+                    self._refine_boxes_with_biomedclip(pil_img, mod_key, top_items, norm_feats, roi)
+                except Exception as exc:
+                    logger.warning("BiomedCLIP patch localization fallback used: %s", exc)
+
+            scored = [item[0] for item in top_items]
 
             # If scan looks normal across all candidates, return clean Normal / Unremarkable finding
             if not scored:
@@ -595,20 +608,210 @@ class AbnormalityDetector:
                     "is_critical": False,
                 }], ruled_out or ["Acute major pathology: Negative"])
 
-            return scored[:3], ruled_out[:5]
+            return scored, ruled_out[:5]
 
     @staticmethod
     def _scale_box(w: int, h: int, fx: float, fy: float, fw: float, fh: float) -> Dict[str, int]:
         """Convert normalized [0..1] box ratios to clamped pixel bounding box dict."""
-        x = max(2, int(round(fx * w)))
-        y = max(2, int(round(fy * h)))
-        bw = max(16, int(round(fw * w)))
-        bh = max(16, int(round(fh * h)))
-        if x + bw >= w:
-            bw = max(16, w - x - 2)
-        if y + bh >= h:
-            bh = max(16, h - y - 2)
+        bw = max(20, min(int(round(fw * w)), max(20, w - 8)))
+        bh = max(20, min(int(round(fh * h)), max(20, h - 8)))
+        x = max(4, min(int(round(fx * w)), max(4, w - bw - 4)))
+        y = max(4, min(int(round(fy * h)), max(4, h - bh - 4)))
         return {"x": x, "y": y, "width": bw, "height": bh}
+
+    @staticmethod
+    def _median_3x3(arr: np.ndarray) -> np.ndarray:
+        """Pure-NumPy 3x3 median filter to remove bright 1-2px radiograph text markers."""
+        p = np.pad(arr, 1, mode="edge")
+        stack = np.stack([
+            p[0:-2, 0:-2], p[0:-2, 1:-1], p[0:-2, 2:],
+            p[1:-1, 0:-2], p[1:-1, 1:-1], p[1:-1, 2:],
+            p[2:, 0:-2],   p[2:, 1:-1],   p[2:, 2:],
+        ], axis=0)
+        return np.median(stack, axis=0)
+
+    @staticmethod
+    def _compute_scan_interior(g: np.ndarray) -> Tuple[int, int, int, int]:
+        """
+        Detect usable anatomical scan bounds (y0, x0, y1, x1) on the 96x96 grid,
+        stripping uniform white scanner borders, black padding, and top/bottom captions.
+        """
+        grid = g.shape[0]
+        row_mean = np.mean(g, axis=1)
+        row_std = np.std(g, axis=1)
+        col_mean = np.mean(g, axis=0)
+        col_std = np.std(g, axis=0)
+
+        valid_rows = [
+            r for r in range(3, grid - 5)
+            if not (row_mean[r] > 0.84 and row_std[r] < 0.14)
+            and not (row_mean[r] < 0.04 and row_std[r] < 0.03)
+        ]
+        valid_cols = [
+            c for c in range(3, grid - 3)
+            if not (col_mean[c] > 0.84 and col_std[c] < 0.14)
+            and not (col_mean[c] < 0.04 and col_std[c] < 0.03)
+        ]
+
+        y0 = valid_rows[0] if len(valid_rows) >= 24 else 6
+        y1 = valid_rows[-1] + 1 if len(valid_rows) >= 24 else grid - 8
+        x0 = valid_cols[0] if len(valid_cols) >= 24 else 6
+        x1 = valid_cols[-1] + 1 if len(valid_cols) >= 24 else grid - 6
+
+        # Ensure generous minimum clinical viewport
+        if y1 - y0 < 36:
+            y0, y1 = 6, grid - 8
+        if x1 - x0 < 36:
+            x0, x1 = 6, grid - 6
+        return int(y0), int(x0), int(y1), int(x1)
+
+    @staticmethod
+    def _resolve_anatomical_location(mod_key: str, label: str, roi: Dict[str, Any], side: Optional[str] = None) -> str:
+        """Choose clinically coherent anatomical compartment text per pathology and modality."""
+        side_str = side or roi.get("side") or "Target"
+        if mod_key == "CT":
+            if "Intracranial" in label or "Hemorrhage" in label:
+                return f"{side_str} Cranial Vault / Extra-Axial Space" if side_str in ("Left", "Right") else "Intracranial / Extra-Axial Space"
+            if "Ground-Glass" in label:
+                return "Bilateral Subpleural / Peripheral Lung Fields"
+            if "Pulmonary Nodule" in label:
+                return f"{side_str} Lung Parenchyma (Focal Opacity / Nodule)" if side_str in ("Left", "Right") else "Pulmonary Parenchyma (Focal Nodule)"
+        if mod_key == "X-Ray":
+            if "Cardiomegaly" in label:
+                return "Cardiac Silhouette & Mediastinum"
+            if "Effusion" in label:
+                return roi.get("secondary_location") or f"{side_str} Costophrenic Sulcus"
+            return roi.get("primary_location") or MODALITY_KNOWLEDGE_BASE[mod_key]["anatomical_mappings"].get(label, "Thoracic Field")
+        return roi.get("primary_location") or roi.get("location") or MODALITY_KNOWLEDGE_BASE[mod_key]["anatomical_mappings"].get(label, "Target Anatomical Region")
+
+    def _refine_boxes_with_biomedclip(
+        self,
+        pil_img: Image.Image,
+        mod_key: str,
+        top_items: List[Tuple[Dict[str, Any], Any]],
+        norm_feats: Any,
+        roi: Dict[str, Any],
+    ) -> None:
+        """
+        Refines each finding's bounding box via a single batched BiomedCLIP forward pass
+        across a 3x3 overlapping anatomical crop grid fused with border-safe morphological priors.
+        """
+        w, h = pil_img.size
+        grid = 96
+        g = np.asarray(
+            pil_img.convert("L").resize((grid, grid), Image.Resampling.BILINEAR),
+            dtype=np.float32,
+        ) / 255.0
+        if float(np.std(g)) < 0.025:
+            return
+
+        iy0, ix0, iy1, ix1 = self._compute_scan_interior(g)
+        int_x0 = ix0 / grid
+        int_y0 = iy0 / grid
+        int_w = (ix1 - ix0) / grid
+        int_h = (iy1 - iy0) / grid
+
+        # Build 3x3 overlapping crop grid strictly inside usable scan interior
+        centers_n = [0.24, 0.50, 0.76]
+        crop_frac = 0.44
+        crop_specs: List[Tuple[float, float, float, float]] = []
+        crops_tensor = []
+
+        rgb_img = pil_img.convert("RGB")
+        for cy_n in centers_n:
+            for cx_n in centers_n:
+                fw_n = min(int_w * crop_frac, int_w)
+                fh_n = min(int_h * crop_frac, int_h)
+                fx0 = max(int_x0, min(int_x0 + cx_n * int_w - fw_n * 0.5, int_x0 + int_w - fw_n))
+                fy0 = max(int_y0, min(int_y0 + cy_n * int_h - fh_n * 0.5, int_y0 + int_h - fh_n))
+                px0 = max(0, int(round(fx0 * w)))
+                py0 = max(0, int(round(fy0 * h)))
+                px1 = min(w, max(px0 + 16, int(round((fx0 + fw_n) * w))))
+                py1 = min(h, max(py0 + 16, int(round((fy0 + fh_n) * h))))
+                crop_specs.append((fx0, fy0, fw_n, fh_n))
+                crops_tensor.append(self.biomedclip_preprocess(rgb_img.crop((px0, py0, px1, py1))))
+
+        batch = torch.stack(crops_tensor).to(self.device)
+        with torch.no_grad():
+            crop_feats = self.biomedclip_model.encode_image(batch)
+            crop_feats = crop_feats / crop_feats.norm(dim=-1, keepdim=True)
+            patch_norm = (crop_feats @ norm_feats.T).mean(dim=-1).cpu().numpy()
+
+        # Border-cleaned morphological saliency grid
+        morph_map = roi.get("saliency_map")
+        used_cells = set()
+
+        for rank, (finding, c_feats) in enumerate(top_items):
+            with torch.no_grad():
+                patch_path = (crop_feats @ c_feats.T).mean(dim=-1).cpu().numpy()
+
+            margins = patch_path - patch_norm
+            if float(np.ptp(margins)) > 1e-6:
+                norm_margins = (margins - margins.min()) / float(np.ptp(margins))
+            else:
+                norm_margins = np.full_like(margins, 0.5)
+
+            cell_scores: List[Tuple[float, int]] = []
+            for idx, (fx0, fy0, fw_n, fh_n) in enumerate(crop_specs):
+                gy0 = max(iy0, int(round(fy0 * grid)))
+                gy1 = min(iy1, int(round((fy0 + fh_n) * grid)))
+                gx0 = max(ix0, int(round(fx0 * grid)))
+                gx1 = min(ix1, int(round((fx0 + fw_n) * grid)))
+                morph_val = 0.5
+                if morph_map is not None and gy1 > gy0 and gx1 > gx0:
+                    morph_val = float(np.mean(morph_map[gy0:gy1, gx0:gx1]))
+
+                # Slight prior for Cardiomegaly center-bottom or Effusion lower half
+                prior = 0.0
+                lbl = finding["label"]
+                cy_cell = fy0 + fh_n * 0.5
+                if "Cardiomegaly" in lbl and 0.35 <= cy_cell <= 0.72:
+                    prior = 0.15
+                elif "Effusion" in lbl and cy_cell >= 0.52:
+                    prior = 0.14
+
+                total = 0.62 * float(norm_margins[idx]) + 0.38 * morph_val + prior
+                if idx in used_cells:
+                    total -= 0.35
+                cell_scores.append((total, idx))
+
+            cell_scores.sort(key=lambda item: item[0], reverse=True)
+            best_idx = cell_scores[0][1]
+            used_cells.add(best_idx)
+
+            fx0, fy0, fw_n, fh_n = crop_specs[best_idx]
+            # Refine focal center inside winning cell using morphological map
+            gy0 = max(iy0, int(round(fy0 * grid)))
+            gy1 = min(iy1, int(round((fy0 + fh_n) * grid)))
+            gx0 = max(ix0, int(round(fx0 * grid)))
+            gx1 = min(ix1, int(round((fx0 + fw_n) * grid)))
+
+            cx_ref = fx0 + fw_n * 0.5
+            cy_ref = fy0 + fh_n * 0.5
+            if morph_map is not None and gy1 > gy0 + 4 and gx1 > gx0 + 4:
+                sub = morph_map[gy0:gy1, gx0:gx1]
+                py_rel, px_rel = np.unravel_index(int(np.argmax(sub)), sub.shape)
+                cx_ref = (gx0 + int(px_rel)) / grid
+                cy_ref = (gy0 + int(py_rel)) / grid
+
+            # Well-formed proportional box strictly within usable scan interior
+            if mod_key == "X-Ray (Bone / Fracture)":
+                box_w = min(int_w * 0.34, 0.25)
+                box_h = min(int_h * 0.28, 0.21)
+            elif mod_key == "X-Ray":
+                box_w = min(int_w * 0.30, 0.24)
+                box_h = min(int_h * 0.26, 0.22)
+            else:
+                box_w = min(int_w * 0.28, 0.22)
+                box_h = min(int_h * 0.26, 0.21)
+
+            bfx = max(int_x0 + 0.01, min(cx_ref - box_w * 0.5, int_x0 + int_w - box_w - 0.01))
+            bfy = max(int_y0 + 0.01, min(cy_ref - box_h * 0.5, int_y0 + int_h - box_h - 0.01))
+
+            finding["bounding_box"] = self._scale_box(w, h, bfx, bfy, box_w, box_h)
+            side = "Right" if (bfx + box_w * 0.5) < (int_x0 + int_w * 0.5) else "Left"
+            if rank == 0 or mod_key in ("CT", "X-Ray"):
+                finding["anatomical_location"] = self._resolve_anatomical_location(mod_key, finding["label"], roi, side=side)
 
     def _localize_scan_regions(
         self,
@@ -616,7 +819,7 @@ class AbnormalityDetector:
         mod_key: str,
     ) -> Dict[str, Any]:
         """
-        Image-adaptive saliency ROI localizer.
+        Border-safe, marker-resistant image-adaptive saliency ROI localizer.
         """
         w, h = pil_img.size
         grid = 96
@@ -632,170 +835,215 @@ class AbnormalityDetector:
                     "secondary": self._scale_box(w, h, 0.16, 0.66, 0.16, 0.12),
                 }
             if mod_key == "X-Ray (Bone / Fracture)":
-                return {"primary": self._scale_box(w, h, 0.34, 0.38, 0.26, 0.22)}
+                return {"primary": self._scale_box(w, h, 0.34, 0.38, 0.24, 0.20)}
             if mod_key == "CT":
-                return {"primary": self._scale_box(w, h, 0.22, 0.44, 0.18, 0.18)}
+                return {"primary": self._scale_box(w, h, 0.22, 0.44, 0.19, 0.19)}
             if mod_key == "MRI":
                 return {"primary": self._scale_box(w, h, 0.32, 0.56, 0.20, 0.18)}
             return {"primary": self._scale_box(w, h, 0.42, 0.48, 0.20, 0.18)}
 
+        iy0, ix0, iy1, ix1 = self._compute_scan_interior(g)
+        int_x0 = ix0 / grid
+        int_y0 = iy0 / grid
+        int_w = (ix1 - ix0) / grid
+        int_h = (iy1 - iy0) / grid
+        g_med = self._median_3x3(g)
+
         def _win_mean(arr: np.ndarray, y0: int, x0: int, y1: int, x1: int) -> float:
-            y0c, y1c = max(0, y0), min(grid, y1)
-            x0c, x1c = max(0, x0), min(grid, x1)
+            y0c, y1c = max(iy0, y0), min(iy1, y1)
+            x0c, x1c = max(ix0, x0), min(ix1, x1)
             if y1c <= y0c or x1c <= x0c:
                 return 0.0
             return float(np.mean(arr[y0c:y1c, x0c:x1c]))
 
         if mod_key == "X-Ray (Bone / Fracture)":
-            # Compute local gradient magnitude inside bright cortical bone regions
-            gy, gx = np.gradient(g)
+            # Suppress pure-white scanner borders (>0.92) & tiny overlay letters via median smoothing
+            gy, gx = np.gradient(g_med)
             grad = np.hypot(gx, gy)
+            # Zero out outer 4px boundary of usable interior to prevent collimator border spikes
+            grad_clean = np.zeros_like(grad)
+            y_lo, y_hi = min(iy1 - 2, iy0 + 4), max(iy0 + 4, iy1 - 4)
+            x_lo, x_hi = min(ix1 - 2, ix0 + 4), max(ix0 + 4, ix1 - 4)
+            grad_clean[y_lo:y_hi, x_lo:x_hi] = grad[y_lo:y_hi, x_lo:x_hi]
+            # Mask out bright background >0.92 (inverted frame / white label margins)
+            bone_valid = (g_med >= 0.18) & (g_med <= 0.88)
+            saliency_map = grad_clean * bone_valid.astype(np.float32)
+
             best_score = -1e9
-            best_pos = (48, 48)
-            for py in range(16, 80, 3):
-                for px in range(16, 80, 3):
-                    bone_density = _win_mean(g, py - 6, px - 6, py + 6, px + 6)
-                    if bone_density < 0.22:
+            best_pos = ((iy0 + iy1) // 2, (ix0 + ix1) // 2)
+            for py in range(max(iy0 + 6, 12), min(iy1 - 6, 86), 3):
+                for px in range(max(ix0 + 6, 12), min(ix1 - 6, 86), 3):
+                    bone_density = _win_mean(g_med, py - 6, px - 6, py + 6, px + 6)
+                    valid_frac = _win_mean(bone_valid.astype(np.float32), py - 6, px - 6, py + 6, px + 6)
+                    if bone_density < 0.22 or bone_density > 0.85 or valid_frac < 0.45:
                         continue
-                    edge_discontinuity = _win_mean(grad, py - 5, px - 5, py + 5, px + 5)
-                    score = 0.70 * edge_discontinuity + 0.30 * bone_density
+                    edge_discontinuity = _win_mean(saliency_map, py - 5, px - 5, py + 5, px + 5)
+                    score = 0.72 * edge_discontinuity + 0.28 * bone_density
                     if score > best_score:
                         best_score = score
                         best_pos = (py, px)
 
             py, px = best_pos
-            fx = max(0.10, (px - 12) / grid)
-            fy = max(0.12, (py - 11) / grid)
+            box_w = min(int_w * 0.34, 0.24)
+            box_h = min(int_h * 0.28, 0.20)
+            fx = max(int_x0 + 0.01, min(px / grid - box_w * 0.5, int_x0 + int_w - box_w - 0.01))
+            fy = max(int_y0 + 0.01, min(py / grid - box_h * 0.5, int_y0 + int_h - box_h - 0.01))
+            max_sal = float(np.max(saliency_map)) or 1.0
             return {
-                "primary": self._scale_box(w, h, fx, fy, 0.24, 0.22),
+                "primary": self._scale_box(w, h, fx, fy, box_w, box_h),
                 "primary_location": "Focal Cortical Disruption / Bone Alignment Zone",
+                "saliency_map": saliency_map / max_sal,
             }
 
         if mod_key == "MRI":
-            fg_ys, fg_xs = np.where(g > 0.12)
+            fg_ys, fg_xs = np.where(g_med[iy0:iy1, ix0:ix1] > 0.12)
             if len(fg_ys) > 50:
-                fy0, fy1 = int(fg_ys.min()), int(fg_ys.max())
-                fx0, fx1 = int(fg_xs.min()), int(fg_xs.max())
+                fy0, fy1 = iy0 + int(fg_ys.min()), iy0 + int(fg_ys.max())
+                fx0, fx1 = ix0 + int(fg_xs.min()), ix0 + int(fg_xs.max())
             else:
-                fy0, fy1, fx0, fx1 = 10, 86, 14, 82
+                fy0, fy1, fx0, fx1 = max(10, iy0), min(86, iy1), max(14, ix0), min(82, ix1)
 
             cy_head = (fy0 + fy1) / 2.0
             cx_head = (fx0 + fx1) / 2.0
-            ry = max(12.0, (fy1 - fy0) * 0.34)
-            rx = max(12.0, (fx1 - fx0) * 0.33)
+            ry = max(12.0, (fy1 - fy0) * 0.36)
+            rx = max(12.0, (fx1 - fx0) * 0.35)
 
             yy, xx = np.ogrid[:grid, :grid]
             brain_mask = (((yy - cy_head) / ry) ** 2 + ((xx - cx_head) / rx) ** 2) <= 1.0
+            saliency_map = g_med * brain_mask.astype(np.float32)
 
             best_score = -1e9
             best_pos = (int(cy_head), int(cx_head))
-            for py in range(max(12, fy0 + 8), min(84, fy1 - 8), 2):
-                for px in range(max(12, fx0 + 8), min(84, fx1 - 8), 2):
+            for py in range(max(iy0 + 6, fy0 + 6), min(iy1 - 6, fy1 - 6), 2):
+                for px in range(max(ix0 + 6, fx0 + 6), min(ix1 - 6, fx1 - 6), 2):
                     if not brain_mask[py, px]:
                         continue
-                    inner = _win_mean(g, py - 4, px - 4, py + 4, px + 4)
-                    outer = _win_mean(g, py - 11, px - 11, py + 11, px + 11)
+                    inner = _win_mean(g_med, py - 4, px - 4, py + 4, px + 4)
+                    outer = _win_mean(g_med, py - 11, px - 11, py + 11, px + 11)
                     score = 0.65 * inner + 0.35 * (inner - outer)
                     if score > best_score:
                         best_score = score
                         best_pos = (py, px)
 
             py, px = best_pos
-            patch = g[max(0, py - 10):min(grid, py + 10), max(0, px - 10):min(grid, px + 10)]
+            patch = g_med[max(iy0, py - 10):min(iy1, py + 10), max(ix0, px - 10):min(ix1, px + 10)]
             peak_val = float(patch.max()) if patch.size else 0.7
             thresh = max(0.45, peak_val * 0.74)
             ly, lx = np.where(patch >= thresh)
             if len(ly) >= 6:
-                y_min = max(0, py - 10 + int(ly.min()) - 3)
-                y_max = min(grid, py - 10 + int(ly.max()) + 4)
-                x_min = max(0, px - 10 + int(lx.min()) - 3)
-                x_max = min(grid, px - 10 + int(lx.max()) + 4)
+                y_min = max(iy0, py - 10 + int(ly.min()) - 3)
+                y_max = min(iy1, py - 10 + int(ly.max()) + 4)
+                x_min = max(ix0, px - 10 + int(lx.min()) - 3)
+                x_max = min(ix1, px - 10 + int(lx.max()) + 4)
                 fy, fx = y_min / grid, x_min / grid
-                fh = max(0.14, (y_max - y_min) / grid)
-                fw = max(0.14, (x_max - x_min) / grid)
+                fh = max(0.15, min(0.28, (y_max - y_min) / grid))
+                fw = max(0.15, min(0.28, (x_max - x_min) / grid))
             else:
-                fy = max(0.12, (py - 8) / grid)
-                fx = max(0.12, (px - 8) / grid)
-                fh, fw = 0.18, 0.18
+                fy = max(int_y0 + 0.02, (py - 8) / grid)
+                fx = max(int_x0 + 0.02, (px - 8) / grid)
+                fh, fw = 0.19, 0.19
 
             side_label = "Right" if (fx + fw / 2) < 0.5 else "Left"
             region_label = "Occipital / Parietal" if (fy + fh / 2) > 0.55 else "Frontoparietal"
+            max_sal = float(np.max(saliency_map)) or 1.0
             return {
                 "primary": self._scale_box(w, h, fx, fy, fw, fh),
                 "location": f"{side_label} {region_label} Cerebral Parenchyma",
+                "side": side_label,
+                "saliency_map": saliency_map / max_sal,
             }
 
         if mod_key == "X-Ray":
+            saliency_map = np.zeros_like(g_med)
             best_score = -1e9
             best_pos = (54, 28)
-            for py in range(24, 74, 3):
-                for px in list(range(18, 40, 3)) + list(range(60, 82, 3)):
-                    mx = grid - 1 - px
-                    local_m = _win_mean(g, py - 7, px - 7, py + 7, px + 7)
-                    mirror_m = _win_mean(g, py - 7, mx - 7, py + 7, mx + 7)
-                    asym = local_m - mirror_m
+            for py in range(max(iy0 + 10, 20), min(iy1 - 10, 78), 3):
+                for px in range(max(ix0 + 8, 16), min(ix1 - 8, 82), 3):
+                    if abs(px - (ix0 + ix1) * 0.5) < 4:
+                        continue
+                    mx = max(ix0 + 4, min(ix1 - 4, ix0 + ix1 - 1 - px))
+                    local_m = _win_mean(g_med, py - 7, px - 7, py + 7, px + 7)
+                    mirror_m = _win_mean(g_med, py - 7, mx - 7, py + 7, mx + 7)
+                    asym = abs(local_m - mirror_m)
                     score = 0.65 * asym + 0.35 * local_m
+                    saliency_map[py - 1:py + 2, px - 1:px + 2] = max(score, 0.0)
                     if score > best_score:
                         best_score = score
                         best_pos = (py, px)
 
             py, px = best_pos
-            fx = max(0.12, (px - 11) / grid)
-            fy = max(0.18, (py - 11) / grid)
-            fw, fh = 0.24, 0.24
-            is_patient_right = px < (grid // 2)
+            fw, fh = 0.22, 0.22
+            fx = max(int_x0 + 0.04, min(px / grid - fw * 0.5, int_x0 + int_w - fw - 0.04))
+            fy = max(int_y0 + 0.08, min(py / grid - fh * 0.5, int_y0 + int_h - fh - 0.06))
+            is_patient_right = px < ((ix0 + ix1) // 2)
             side = "Right" if is_patient_right else "Left"
             lobe = "Lower Lobe" if py >= 46 else "Upper / Mid Lobe"
 
-            eff_fx = 0.14 if is_patient_right else 0.70
+            eff_fx = int_x0 + 0.08 if is_patient_right else int_x0 + int_w - 0.24
+            max_sal = float(np.max(saliency_map)) or 1.0
             return {
                 "primary": self._scale_box(w, h, fx, fy, fw, fh),
-                "secondary": self._scale_box(w, h, eff_fx, 0.66, 0.16, 0.13),
+                "secondary": self._scale_box(w, h, eff_fx, 0.64, 0.18, 0.14),
                 "primary_location": f"{side} {lobe} (Consolidation Focus)",
                 "secondary_location": f"{side} Costophrenic Sulcus",
+                "side": side,
+                "saliency_map": saliency_map / max_sal,
             }
 
         if mod_key == "CT":
+            saliency_map = np.zeros_like(g_med)
             best_score = -1e9
-            best_pos = (48, 28)
-            for py in range(24, 74, 3):
-                for px in list(range(16, 40, 3)) + list(range(60, 84, 3)):
-                    inner = _win_mean(g, py - 4, px - 4, py + 4, px + 4)
-                    ring = _win_mean(g, py - 12, px - 12, py + 12, px + 12)
-                    if ring > 0.65:
+            best_pos = ((iy0 + iy1) // 2, (ix0 + ix1) // 2)
+            for py in range(max(iy0 + 8, 16), min(iy1 - 8, 82), 3):
+                for px in range(max(ix0 + 8, 14), min(ix1 - 8, 84), 3):
+                    inner = _win_mean(g_med, py - 4, px - 4, py + 4, px + 4)
+                    ring = _win_mean(g_med, py - 12, px - 12, py + 12, px + 12)
+                    if inner > 0.90:
                         continue
                     score = 0.6 * (inner - ring) + 0.4 * inner
+                    saliency_map[py - 1:py + 2, px - 1:px + 2] = max(score, 0.0)
                     if score > best_score:
                         best_score = score
                         best_pos = (py, px)
 
             py, px = best_pos
-            fx = max(0.12, (px - 9) / grid)
-            fy = max(0.18, (py - 9) / grid)
-            side = "Right" if px < (grid // 2) else "Left"
+            fw, fh = 0.20, 0.20
+            fx = max(int_x0 + 0.03, min(px / grid - fw * 0.5, int_x0 + int_w - fw - 0.03))
+            fy = max(int_y0 + 0.04, min(py / grid - fh * 0.5, int_y0 + int_h - fh - 0.04))
+            side = "Right" if px < ((ix0 + ix1) // 2) else "Left"
+            max_sal = float(np.max(saliency_map)) or 1.0
             return {
-                "primary": self._scale_box(w, h, fx, fy, 0.19, 0.19),
-                "location": f"{side} Lung Parenchyma (Focal Opacity / Nodule)",
+                "primary": self._scale_box(w, h, fx, fy, fw, fh),
+                "location": f"{side} Target Parenchyma",
+                "side": side,
+                "saliency_map": saliency_map / max_sal,
             }
 
         # Ultrasound
+        saliency_map = np.zeros_like(g_med)
         best_score = -1e9
         best_pos = (52, 52)
-        for py in range(24, 68, 3):
-            for px in range(16, 84, 3):
-                upper = _win_mean(g, py - 5, px - 5, py + 5, px + 5)
-                lower_shadow = _win_mean(g, py + 7, px - 5, py + 22, px + 5)
-                dark_cyst = _win_mean(g, py - 12, px - 12, py + 12, px + 12) - upper
+        for py in range(max(iy0 + 10, 22), min(iy1 - 12, 72), 3):
+            for px in range(max(ix0 + 8, 14), min(ix1 - 8, 84), 3):
+                upper = _win_mean(g_med, py - 5, px - 5, py + 5, px + 5)
+                lower_shadow = _win_mean(g_med, py + 7, px - 5, py + 22, px + 5)
+                dark_cyst = _win_mean(g_med, py - 12, px - 12, py + 12, px + 12) - upper
                 stone_score = upper - 0.60 * lower_shadow
                 score = max(stone_score, dark_cyst * 0.95)
+                saliency_map[py - 1:py + 2, px - 1:px + 2] = max(score, 0.0)
                 if score > best_score:
                     best_score = score
                     best_pos = (py, px)
 
         py, px = best_pos
-        fx = max(0.10, (px - 10) / grid)
-        fy = max(0.18, (py - 9) / grid)
-        return {"primary": self._scale_box(w, h, fx, fy, 0.21, 0.19)}
+        fw, fh = 0.21, 0.19
+        fx = max(int_x0 + 0.04, min(px / grid - fw * 0.5, int_x0 + int_w - fw - 0.04))
+        fy = max(int_y0 + 0.06, min(py / grid - fh * 0.5, int_y0 + int_h - fh - 0.06))
+        max_sal = float(np.max(saliency_map)) or 1.0
+        return {
+            "primary": self._scale_box(w, h, fx, fy, fw, fh),
+            "saliency_map": saliency_map / max_sal,
+        }
 
     def predict(
         self,
