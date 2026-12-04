@@ -570,10 +570,13 @@ class AbnormalityDetector:
                     crop_feats, patch_norm, _ = precomputed_crops
                     crop_path = (crop_feats @ c_feats.T).mean(dim=-1).cpu().numpy()
                     crop_margins = crop_path - patch_norm
-                    top_k = np.sort(crop_margins)[-2:] if len(crop_margins) >= 2 else crop_margins
-                    top_crop_delta = float(np.mean(top_k))
+                    sorted_m = np.sort(crop_margins)
+                    if len(sorted_m) >= 2:
+                        top_crop_delta = 0.72 * float(sorted_m[-1]) + 0.28 * float(sorted_m[-2])
+                    else:
+                        top_crop_delta = float(sorted_m[-1])
                     # Boost localized fractures in dual-view or multi-bone hand/limb X-rays
-                    sim_delta = 0.45 * sim_delta + 0.55 * top_crop_delta
+                    sim_delta = 0.40 * sim_delta + 0.60 * top_crop_delta
 
                 # Calibrated logistic probability comparing pathology vs normal reference
                 margin = sim_delta * 28.0
@@ -945,8 +948,8 @@ class AbnormalityDetector:
             fx_sims = (crop_feats @ fx_c_feats.T).mean(dim=-1).cpu().numpy()
         margins = fx_sims - patch_norm
 
-        # Baseline relative to local slices (exclude full-panel 0.88 crops when computing panel median)
-        panel_baselines: Dict[int, float] = {}
+        # Scale-invariant per-panel min/max bounds over sub-panel crops
+        panel_ranges: Dict[int, Tuple[float, float]] = {}
         for p_idx in set(crop_panel_ids):
             p_margins = [
                 float(margins[i])
@@ -955,7 +958,9 @@ class AbnormalityDetector:
             ]
             if not p_margins:
                 p_margins = [float(margins[i]) for i in range(len(crop_specs)) if crop_panel_ids[i] == p_idx]
-            panel_baselines[p_idx] = float(np.median(p_margins)) if p_margins else 0.0
+            lo = min(p_margins) if p_margins else 0.0
+            hi = max(p_margins) if p_margins else 0.0
+            panel_ranges[p_idx] = (lo, max(1e-4, hi - lo))
 
         bc_sum = np.zeros((grid, grid), dtype=np.float32)
         bc_cnt = np.zeros((grid, grid), dtype=np.float32)
@@ -967,8 +972,9 @@ class AbnormalityDetector:
             gy1 = min(grid, int(round((fy0 + fh_n) * grid)))
             gx0 = max(0, int(round(fx0 * grid)))
             gx1 = min(grid, int(round((fx0 + fw_n) * grid)))
-            rel = float(margins[idx]) - panel_baselines.get(crop_panel_ids[idx], 0.0)
-            w_patch = float(np.clip(0.85 + rel * 28.0, 0.22, 1.85))
+            p_lo, p_span = panel_ranges.get(crop_panel_ids[idx], (0.0, 1e-4))
+            rank_norm = max(0.0, min(1.0, (float(margins[idx]) - p_lo) / p_span))
+            w_patch = 0.22 + 1.63 * (rank_norm ** 2)
             bc_sum[gy0:gy1, gx0:gx1] += w_patch
             bc_cnt[gy0:gy1, gx0:gx1] += 1.0
 
@@ -1261,14 +1267,23 @@ class AbnormalityDetector:
             for dc in divider_cols:
                 grad_clean[:, max(0, dc - 2):min(grid, dc + 3)] = 0.0
 
+            # Suppress saturated UI annotation overlays (e.g. yellow/red screenshots or colored labels)
+            rgb96 = np.asarray(
+                pil_img.convert("RGB").resize((grid, grid), Image.Resampling.BILINEAR),
+                dtype=np.float32,
+            ) / 255.0
+            sat_map = np.max(rgb96, axis=2) - np.min(rgb96, axis=2)
+            sat_mask = (self._box_blur((sat_map > 0.14).astype(np.float32), radius=1) > 0.10)
+            grad_clean[sat_mask] = 0.0
+
             # 2. Dense cortical bone mask: supports bright white bone while rejecting dark air,
-            #    grey translucent watermarks (<0.40 over dark background), and isolated text markers
+            #    grey translucent watermarks (<0.40 over dark background), saturated overlays, and isolated text markers
             bone_pixels = (g_med >= 0.42).astype(np.float32)
             soft_envelope = (g_med >= 0.16).astype(np.float32)
             bone_core = np.zeros_like(grad_clean)
             for py in range(y_lo, y_hi):
                 for px in range(x_lo, x_hi):
-                    if px in divider_cols or g_med[py, px] < 0.34:
+                    if px in divider_cols or sat_mask[py, px] or g_med[py, px] < 0.34:
                         continue
                     nb_bone = bone_pixels[max(0, py - 3):min(grid, py + 4), max(0, px - 3):min(grid, px + 4)]
                     nb_env = soft_envelope[max(0, py - 4):min(grid, py + 5), max(0, px - 4):min(grid, px + 5)]
