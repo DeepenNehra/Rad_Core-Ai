@@ -547,7 +547,9 @@ class AbnormalityDetector:
             precomputed_crops = None
             if mod_key == "X-Ray (Bone / Fracture)":
                 try:
-                    precomputed_crops = self._encode_interior_crops(pil_img, norm_feats, fine_grid=True)
+                    precomputed_crops = self._encode_interior_crops(
+                        pil_img, norm_feats, roi_panels=roi.get("panels")
+                    )
                 except Exception as exc:
                     logger.warning("Bone multi-crop encoding skipped: %s", exc)
 
@@ -684,16 +686,17 @@ class AbnormalityDetector:
     def _compute_scan_interior(g: np.ndarray) -> Tuple[int, int, int, int]:
         """
         Detect usable anatomical scan bounds (y0, x0, y1, x1) on the 96x96 grid,
-        stripping uniform white scanner borders, black padding, and top/bottom captions.
+        stripping uniform white scanner borders, black/dark-slate UI padding, and captions.
         """
         grid = g.shape[0]
-        # Exclude extreme top/bottom watermark/caption strips when inspecting side columns
-        core_v = g[4:grid - 6, :]
+        # Exclude extreme top/bottom watermark/toolbar strips (e.g. dark UI zoom pills) when inspecting side columns
+        core_v = g[10:grid - 16, :]
         col_white_frac = np.mean(core_v > 0.88, axis=0)
         col_black_frac = np.mean(core_v < 0.05, axis=0)
+        col_std = np.std(core_v, axis=0)
         valid_cols = [
             c for c in range(4, grid - 4)
-            if col_white_frac[c] < 0.65 and col_black_frac[c] < 0.88
+            if col_white_frac[c] < 0.65 and col_black_frac[c] < 0.88 and col_std[c] > 0.028
         ]
         x0 = valid_cols[0] if len(valid_cols) >= 16 else 8
         x1 = valid_cols[-1] + 1 if len(valid_cols) >= 16 else grid - 8
@@ -701,9 +704,10 @@ class AbnormalityDetector:
         inner_g = g[:, x0:x1]
         row_white_frac = np.mean(inner_g > 0.88, axis=1)
         row_black_frac = np.mean(inner_g < 0.05, axis=1)
+        row_std = np.std(inner_g, axis=1)
         valid_rows = [
-            r for r in range(4, grid - 6)
-            if row_white_frac[r] < 0.72 and row_black_frac[r] < 0.90
+            r for r in range(4, grid - 8)
+            if row_white_frac[r] < 0.72 and row_black_frac[r] < 0.90 and row_std[r] > 0.025
         ]
         y0 = valid_rows[0] if len(valid_rows) >= 24 else 6
         y1 = valid_rows[-1] + 1 if len(valid_rows) >= 24 else grid - 8
@@ -738,9 +742,13 @@ class AbnormalityDetector:
         self,
         pil_img: Image.Image,
         norm_feats: Any,
-        fine_grid: bool = False,
+        roi_panels: Optional[List[Tuple[int, int]]] = None,
     ) -> Tuple[Any, Any, Dict[str, Any]]:
-        """Encode overlapping anatomical crops inside usable scan bounds in one batch."""
+        """
+        Encode overlapping anatomical crops inside usable scan bounds in one batch.
+        When *roi_panels* is provided (e.g. single or dual-view bone radiographs), encodes
+        anatomical top/mid/bottom + full crops per panel at full anatomical limb framing.
+        """
         w, h = pil_img.size
         grid = 96
         g = np.asarray(
@@ -753,28 +761,47 @@ class AbnormalityDetector:
         int_w = (ix1 - ix0) / grid
         int_h = (iy1 - iy0) / grid
 
-        if fine_grid:
-            centers_n = [0.16, 0.38, 0.62, 0.84]
-            crop_frac = 0.30
+        crop_specs: List[Tuple[float, float, float, float]] = []
+        crop_panel_ids: List[int] = []
+        crops_tensor = []
+        rgb_img = pil_img.convert("RGB")
+
+        if roi_panels:
+            for p_idx, (ps, pe) in enumerate(roi_panels):
+                px0_n = ps / grid
+                pw_n = max(0.12, (pe - ps) / grid)
+                x_slices = [(px0_n, pw_n)]
+                # If single wide radiograph (e.g. AP hand/pelvis), also sample left & right sub-columns
+                if len(roi_panels) == 1 and pw_n > 0.56:
+                    sub_w = pw_n * 0.62
+                    x_slices = [(px0_n, pw_n), (px0_n, sub_w), (px0_n + pw_n - sub_w, sub_w)]
+                for sx0, sw_n in x_slices:
+                    for cy_n, fh_n in [(0.26, 0.44), (0.50, 0.44), (0.74, 0.44), (0.50, 0.88)]:
+                        f_h = min(int_h * fh_n, int_h)
+                        f_y = max(int_y0, min(int_y0 + cy_n * int_h - f_h * 0.5, int_y0 + int_h - f_h))
+                        px0 = max(0, int(round(sx0 * w)))
+                        py0 = max(0, int(round(f_y * h)))
+                        px1 = min(w, max(px0 + 16, int(round((sx0 + sw_n) * w))))
+                        py1 = min(h, max(py0 + 16, int(round((f_y + f_h) * h))))
+                        crop_specs.append((sx0, f_y, sw_n, f_h))
+                        crop_panel_ids.append(p_idx)
+                        crops_tensor.append(self.biomedclip_preprocess(rgb_img.crop((px0, py0, px1, py1))))
         else:
             centers_n = [0.24, 0.50, 0.76]
             crop_frac = 0.44
-        crop_specs: List[Tuple[float, float, float, float]] = []
-        crops_tensor = []
-
-        rgb_img = pil_img.convert("RGB")
-        for cy_n in centers_n:
-            for cx_n in centers_n:
-                fw_n = min(int_w * crop_frac, int_w)
-                fh_n = min(int_h * crop_frac, int_h)
-                fx0 = max(int_x0, min(int_x0 + cx_n * int_w - fw_n * 0.5, int_x0 + int_w - fw_n))
-                fy0 = max(int_y0, min(int_y0 + cy_n * int_h - fh_n * 0.5, int_y0 + int_h - fh_n))
-                px0 = max(0, int(round(fx0 * w)))
-                py0 = max(0, int(round(fy0 * h)))
-                px1 = min(w, max(px0 + 16, int(round((fx0 + fw_n) * w))))
-                py1 = min(h, max(py0 + 16, int(round((fy0 + fh_n) * h))))
-                crop_specs.append((fx0, fy0, fw_n, fh_n))
-                crops_tensor.append(self.biomedclip_preprocess(rgb_img.crop((px0, py0, px1, py1))))
+            for cy_n in centers_n:
+                for cx_n in centers_n:
+                    fw_n = min(int_w * crop_frac, int_w)
+                    fh_n = min(int_h * crop_frac, int_h)
+                    fx0 = max(int_x0, min(int_x0 + cx_n * int_w - fw_n * 0.5, int_x0 + int_w - fw_n))
+                    fy0 = max(int_y0, min(int_y0 + cy_n * int_h - fh_n * 0.5, int_y0 + int_h - fh_n))
+                    px0 = max(0, int(round(fx0 * w)))
+                    py0 = max(0, int(round(fy0 * h)))
+                    px1 = min(w, max(px0 + 16, int(round((fx0 + fw_n) * w))))
+                    py1 = min(h, max(py0 + 16, int(round((fy0 + fh_n) * h))))
+                    crop_specs.append((fx0, fy0, fw_n, fh_n))
+                    crop_panel_ids.append(0)
+                    crops_tensor.append(self.biomedclip_preprocess(rgb_img.crop((px0, py0, px1, py1))))
 
         batch = torch.stack(crops_tensor).to(self.device)
         with torch.no_grad():
@@ -795,6 +822,7 @@ class AbnormalityDetector:
             "int_w": int_w,
             "int_h": int_h,
             "crop_specs": crop_specs,
+            "crop_panel_ids": crop_panel_ids,
         }
         return crop_feats, patch_norm, info
 
@@ -832,7 +860,7 @@ class AbnormalityDetector:
             cands: List[Tuple[float, int, int]] = []
             x_lo = max(px_start + 3, 6)
             x_hi = min(px_end - 3, grid - 6)
-            for py in range(max(iy0 + 5, 10), min(iy1 - 5, 88), 2):
+            for py in range(max(iy0 + 5, 10), min(iy1 - 5, 86), 2):
                 for px in range(x_lo, x_hi, 2):
                     bone_density = _win_mean(g_med, py - 4, px - 4, py + 4, px + 4)
                     valid_frac = _win_mean(bone_core, py - 4, px - 4, py + 4, px + 4)
@@ -848,21 +876,21 @@ class AbnormalityDetector:
         selected_peaks: List[Tuple[float, int, int]] = []
         min_sep = 22.0
 
-        # 1) Always check top candidate in every radiographic view panel (e.g. AP + Lateral dual view)
+        # 1) Always capture strongest fracture site per radiographic view panel (e.g. AP + Lateral dual view)
         for cands in panel_candidates:
             if not cands:
                 continue
             sc, py, px = cands[0]
-            if sc >= global_top * 0.45:
+            if sc >= global_top * 0.40:
                 selected_peaks.append((sc, py, px))
 
-        # 2) Add extra distinct fracture breaks within panels only if they are genuinely strong (>82% of top)
+        # 2) Add extra distinct fracture breaks within the same panel only if strongly above intact bone (>85%)
         for cands in panel_candidates:
             if not cands:
                 continue
             panel_top = cands[0][0]
             for sc, py, px in cands[1:]:
-                if sc < global_top * 0.82 or sc < panel_top * 0.82:
+                if sc < global_top * 0.85 or sc < panel_top * 0.85:
                     break
                 if any(((py - sy) ** 2 + (px - sx) ** 2) ** 0.5 < min_sep for _, sy, sx in selected_peaks):
                     continue
@@ -875,7 +903,6 @@ class AbnormalityDetector:
         if not selected_peaks:
             selected_peaks = [(1.0, (iy0 + iy1) // 2, (ix0 + ix1) // 2)]
 
-        # Compact tight box proportional to single vs dual-panel geometry
         num_panels = max(1, len(panels))
         box_w = max(0.14, min((int_w / num_panels) * 0.42, 0.20))
         box_h = max(0.13, min(int_h * 0.20, 0.17))
@@ -897,7 +924,10 @@ class AbnormalityDetector:
         fx_c_feats: Any,
         img_size: Tuple[int, int],
     ) -> None:
-        """Weight cortical break energy by BiomedCLIP local fracture patch margin and re-pick peaks."""
+        """
+        Weight cortical break energy by relative per-panel BiomedCLIP fracture margin
+        so each view panel promotes its injured fracture zone and suppresses intact carpals/shafts.
+        """
         break_map = roi.get("break_map")
         g_med = roi.get("g_med")
         bone_core = roi.get("bone_core")
@@ -909,21 +939,36 @@ class AbnormalityDetector:
         crop_feats, patch_norm, info = precomputed_crops
         grid = info["grid"]
         crop_specs = info["crop_specs"]
+        crop_panel_ids = info.get("crop_panel_ids") or [0] * len(crop_specs)
 
         with torch.no_grad():
             fx_sims = (crop_feats @ fx_c_feats.T).mean(dim=-1).cpu().numpy()
         margins = fx_sims - patch_norm
 
+        # Baseline relative to local slices (exclude full-panel 0.88 crops when computing panel median)
+        panel_baselines: Dict[int, float] = {}
+        for p_idx in set(crop_panel_ids):
+            p_margins = [
+                float(margins[i])
+                for i, sp in enumerate(crop_specs)
+                if crop_panel_ids[i] == p_idx and sp[3] < 0.70
+            ]
+            if not p_margins:
+                p_margins = [float(margins[i]) for i in range(len(crop_specs)) if crop_panel_ids[i] == p_idx]
+            panel_baselines[p_idx] = float(np.median(p_margins)) if p_margins else 0.0
+
         bc_sum = np.zeros((grid, grid), dtype=np.float32)
         bc_cnt = np.zeros((grid, grid), dtype=np.float32)
         for idx, (fx0, fy0, fw_n, fh_n) in enumerate(crop_specs):
+            # Only localize using sub-panel top/mid/bottom crops (skip full-panel summary crop)
+            if fh_n > 0.70:
+                continue
             gy0 = max(0, int(round(fy0 * grid)))
             gy1 = min(grid, int(round((fy0 + fh_n) * grid)))
             gx0 = max(0, int(round(fx0 * grid)))
             gx1 = min(grid, int(round((fx0 + fw_n) * grid)))
-            # Soft weight: patches scoring clearly positive fracture get >1.0, intact normal patches get 0.35
-            m = float(margins[idx])
-            w_patch = float(np.clip(0.55 + m * 6.0, 0.25, 1.65))
+            rel = float(margins[idx]) - panel_baselines.get(crop_panel_ids[idx], 0.0)
+            w_patch = float(np.clip(0.85 + rel * 28.0, 0.22, 1.85))
             bc_sum[gy0:gy1, gx0:gx1] += w_patch
             bc_cnt[gy0:gy1, gx0:gx1] += 1.0
 
@@ -1188,22 +1233,36 @@ class AbnormalityDetector:
             return float(np.mean(arr[y0c:y1c, x0c:x1c]))
 
         if mod_key == "X-Ray (Bone / Fracture)":
-            # 1. Strip full-height thin vertical/horizontal white divider lines (dual-view AP+Lateral split bars)
+            # 1. Detect thin vertical split-view divider lines at high resolution (so 1-2px lines survive)
+            Lhi = np.asarray(
+                pil_img.convert("L").resize((512, 256), Image.Resampling.BILINEAR),
+                dtype=np.float32,
+            ) / 255.0
+            hx0, hx1 = int(ix0 / grid * 512), int(ix1 / grid * 512)
+            hy0, hy1 = int(iy0 / grid * 256), int(iy1 / grid * 256)
+            cw_hi = np.mean(Lhi[hy0:hy1, :] > 0.60, axis=0)
+            hi_div_cols = [
+                c for c in range(max(4, hx0 + 36), min(508, hx1 - 36))
+                if cw_hi[c] > 0.65 and float(np.mean(Lhi[hy0:hy1, max(0, c - 3):min(512, c + 4)] < 0.45)) > 0.35
+            ]
+
             col_white = np.mean(g[iy0:iy1, :] > 0.75, axis=0)
             divider_cols = set(int(c) for c in range(ix0, ix1) if col_white[c] > 0.72)
+            for c in hi_div_cols:
+                divider_cols.add(int(round(c * grid / 512.0)))
 
             gy, gx = np.gradient(g_med)
             grad = np.hypot(gx, gy)
             grad_clean = np.zeros_like(grad)
             y_lo, y_hi = min(iy1 - 2, iy0 + 3), max(iy0 + 3, iy1 - 3)
-            x_lo, x_hi = min(ix1 - 2, ix0 + 3), max(ix0 + 3, ix1 - 3)
+            x_lo, x_hi = min(ix1 - 2, ix0 + 4), max(ix0 + 4, ix1 - 4)
             grad_clean[y_lo:y_hi, x_lo:x_hi] = grad[y_lo:y_hi, x_lo:x_hi]
 
             for dc in divider_cols:
                 grad_clean[:, max(0, dc - 2):min(grid, dc + 3)] = 0.0
 
-            # 2. Dense cortical bone mask: supports bright white bone (0.40..1.00) while rejecting
-            #    dark air, grey translucent watermarks (<0.40 over dark background), and isolated text
+            # 2. Dense cortical bone mask: supports bright white bone while rejecting dark air,
+            #    grey translucent watermarks (<0.40 over dark background), and isolated text markers
             bone_pixels = (g_med >= 0.42).astype(np.float32)
             soft_envelope = (g_med >= 0.16).astype(np.float32)
             bone_core = np.zeros_like(grad_clean)
@@ -1216,8 +1275,7 @@ class AbnormalityDetector:
                     if float(np.mean(nb_bone)) >= 0.28 and float(np.mean(nb_env)) >= 0.62:
                         bone_core[py, px] = 1.0
 
-            # Emphasize multi-directional cortical discontinuities (step-offs, transverse/oblique clefts,
-            # jagged fragments) via structure-tensor minor eigenvalue + radiolucent bone clefts.
+            # Gentle cortical step-off + cleft weighting so shaft/ulna fractures beat square carpal clusters
             jxx = self._box_blur(gx * gx, radius=2)
             jyy = self._box_blur(gy * gy, radius=2)
             jxy = self._box_blur(gx * gy, radius=2)
@@ -1229,26 +1287,33 @@ class AbnormalityDetector:
             cleft_map = np.maximum(0.0, g_smooth7 - g_med) * bone_core
             cleft_norm = cleft_map / (float(np.max(cleft_map)) + 1e-6)
 
-            break_map = grad_clean * bone_core * (0.20 + 3.5 * lambda_2_norm + 1.8 * cleft_norm)
+            break_map = grad_clean * bone_core * (0.45 + 1.4 * lambda_2_norm + 0.8 * cleft_norm)
 
-            # Detect dual-view vertical split panels (white divider line or dark inter-limb gap)
+            # Detect dual-view vertical split panels (isolated high-res white line or dark inter-limb gap)
             panels: List[Tuple[int, int]] = [(ix0, ix1)]
-            mid_div = [c for c in divider_cols if ix0 + 12 <= c <= ix1 - 12]
-            if mid_div:
-                dc_lo, dc_hi = min(mid_div), max(mid_div)
-                if (dc_lo - ix0 >= 16 and ix1 - (dc_hi + 1) >= 16
-                        and np.sum(bone_core[iy0:iy1, ix0:dc_lo]) >= 25
-                        and np.sum(bone_core[iy0:iy1, dc_hi + 1:ix1]) >= 25):
-                    panels = [(ix0, dc_lo), (dc_hi + 1, ix1)]
+            if hi_div_cols:
+                dc = int(round(float(np.median(hi_div_cols)) * grid / 512.0))
+                if (dc - ix0 >= 14 and ix1 - (dc + 2) >= 14
+                        and np.sum(bone_core[iy0:iy1, ix0:dc]) >= 25
+                        and np.sum(bone_core[iy0:iy1, dc + 1:ix1]) >= 25):
+                    panels = [(ix0, dc - 1), (dc + 2, ix1)]
             else:
-                col_bone = np.mean(bone_core[iy0:iy1, :], axis=0)
-                c_mid_lo = ix0 + max(12, int(0.25 * (ix1 - ix0)))
-                c_mid_hi = ix1 - max(12, int(0.25 * (ix1 - ix0)))
-                if c_mid_hi > c_mid_lo + 4:
-                    best_gap = int(c_mid_lo + np.argmin(col_bone[c_mid_lo:c_mid_hi]))
-                    if float(col_bone[best_gap]) < 0.03:
-                        if np.sum(bone_core[iy0:iy1, ix0:best_gap]) >= 30 and np.sum(bone_core[iy0:iy1, best_gap + 1:ix1]) >= 30:
-                            panels = [(ix0, best_gap), (best_gap + 1, ix1)]
+                mid_div = [c for c in divider_cols if ix0 + 12 <= c <= ix1 - 12]
+                if mid_div:
+                    dc_lo, dc_hi = min(mid_div), max(mid_div)
+                    if (dc_lo - ix0 >= 14 and ix1 - (dc_hi + 1) >= 14
+                            and np.sum(bone_core[iy0:iy1, ix0:dc_lo]) >= 25
+                            and np.sum(bone_core[iy0:iy1, dc_hi + 1:ix1]) >= 25):
+                        panels = [(ix0, dc_lo), (dc_hi + 1, ix1)]
+                else:
+                    col_bone = np.mean(bone_core[iy0:iy1, :], axis=0)
+                    c_mid_lo = ix0 + max(12, int(0.25 * (ix1 - ix0)))
+                    c_mid_hi = ix1 - max(12, int(0.25 * (ix1 - ix0)))
+                    if c_mid_hi > c_mid_lo + 4:
+                        best_gap = int(c_mid_lo + np.argmin(col_bone[c_mid_lo:c_mid_hi]))
+                        if float(col_bone[best_gap]) < 0.03:
+                            if np.sum(bone_core[iy0:iy1, ix0:best_gap]) >= 30 and np.sum(bone_core[iy0:iy1, best_gap + 1:ix1]) >= 30:
+                                panels = [(ix0, best_gap), (best_gap + 1, ix1)]
 
             fracture_peaks = self._extract_fracture_peaks(
                 break_map=break_map,
