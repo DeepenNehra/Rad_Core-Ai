@@ -1291,8 +1291,8 @@ class AbnormalityDetector:
         int_h = (iy1 - iy0) / grid
 
         cands: List[Tuple[float, int, int]] = []
-        for py in range(max(iy0 + 5, 8), min(iy1 - 5, grid - 6), 2):
-            for px in range(max(ix0 + 5, 8), min(ix1 - 5, grid - 6), 2):
+        for py in range(max(iy0 + 5, 8), min(iy1 - 5, grid - 6)):
+            for px in range(max(ix0 + 5, 8), min(ix1 - 5, grid - 6)):
                 if not lung_zone[py, px] or sat_mask[py, px]:
                     continue
                 inner = float(np.mean(g_clean[py - 2:py + 3, px - 2:px + 3]))
@@ -1302,10 +1302,30 @@ class AbnormalityDetector:
                 halo_sat = sat_mask[y_a:y_b, x_a:x_b]
                 halo_valid = halo[~halo_sat]
                 p25_air = float(np.percentile(halo_valid, 25)) if len(halo_valid) >= 12 else 0.25
-                if inner < 0.38 or inner > 0.86 or p25_air > 0.40 or float(air_halo[py, px]) < 0.14:
+                top = float(np.mean(g_clean[max(0, py - 7):max(1, py - 3), px - 2:px + 3]))
+                bot = float(np.mean(g_clean[min(grid - 1, py + 4):min(grid, py + 8), px - 2:px + 3]))
+                lft = float(np.mean(g_clean[py - 2:py + 3, max(0, px - 7):max(1, px - 3)]))
+                rgt = float(np.mean(g_clean[py - 2:py + 3, min(grid - 1, px + 4):min(grid, px + 8)]))
+                sides = (top, bot, lft, rgt)
+                dark_sides = sum(1 for v in sides if v < inner - 0.08)
+                # Exclude oblique spine/diaphragm walls rising monotonically into solid chest wall
+                wall_ramp = (
+                    (bot > inner + 0.12 and top < inner - 0.12)
+                    or (top > inner + 0.12 and bot < inner - 0.12)
+                    or (rgt > inner + 0.12 and lft < inner - 0.12)
+                    or (lft > inner + 0.12 and rgt < inner - 0.12)
+                )
+                if (
+                    inner < 0.38
+                    or inner > 0.90
+                    or p25_air > 0.42
+                    or float(air_halo[py, px]) < 0.14
+                    or dark_sides < 2
+                    or wall_ramp
+                ):
                     continue
                 bw = float(bc_weight[py, px]) if bc_weight is not None else 1.0
-                sc = (inner - p25_air) * (0.35 + float(air_halo[py, px])) * bw
+                sc = (inner - p25_air) * (0.35 + float(air_halo[py, px])) * (1.25 if dark_sides >= 3 else 1.0) * bw
                 cands.append((sc, py, px))
 
         cands.sort(key=lambda t: t[0], reverse=True)
@@ -1853,7 +1873,7 @@ class AbnormalityDetector:
                 # are analyzed (eliminates outer subcutaneous fat behind posterior ribs as well as gantry air)
                 fg = g_med[g_med > 0.08]
                 p25_fg = float(np.percentile(fg, 25)) if len(fg) else 0.22
-                bar_thr = max(0.30, min(0.37, p25_fg + 0.12))
+                bar_thr = max(0.30, min(0.42, p25_fg + 0.17))
                 barrier = g_med >= bar_thr
                 barrier[:3, :] = False
                 barrier[-3:, :] = False
