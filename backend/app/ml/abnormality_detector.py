@@ -1853,8 +1853,12 @@ class AbnormalityDetector:
             g_clean[sat_mask] = 0.0
 
             if ct_region != "head":
-                # Chest CT: Flood-fill outside chest wall so ONLY enclosed aerated lung cavities are analyzed
-                barrier = g_med >= 0.36
+                # Chest CT: Adaptive lung-vs-chestwall barrier flood-fill so ONLY enclosed aerated lung cavities
+                # are analyzed (eliminates outer subcutaneous fat behind posterior ribs as well as gantry air)
+                fg = g_med[g_med > 0.08]
+                p25_fg = float(np.percentile(fg, 25)) if len(fg) else 0.22
+                bar_thr = max(0.29, min(0.36, p25_fg + 0.11))
+                barrier = g_med >= bar_thr
                 barrier[:3, :] = False
                 barrier[-3:, :] = False
                 barrier[:, :3] = False
@@ -1889,7 +1893,7 @@ class AbnormalityDetector:
                     body_w = max(20, ix1 - ix0)
                 trachea_band = max(5, int(0.085 * body_w))
 
-                trapped_air = enclosed_body & (g_med < 0.35) & (~sat_mask)
+                trapped_air = enclosed_body & (g_med < bar_thr - 0.01) & (~sat_mask)
                 trapped_air[:, max(0, body_cx - trachea_band):min(grid, body_cx + trachea_band + 1)] = False
 
                 if int(np.sum(trapped_air)) >= 60:
