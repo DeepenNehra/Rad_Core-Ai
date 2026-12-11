@@ -1296,17 +1296,13 @@ class AbnormalityDetector:
                 if not lung_zone[py, px] or sat_mask[py, px]:
                     continue
                 inner = float(np.mean(g_clean[py - 2:py + 3, px - 2:px + 3]))
-                halo = g_clean[max(0, py - 7):min(grid, py + 8), max(0, px - 7):min(grid, px + 8)]
-                p25_air = float(np.percentile(halo, 25))
-                if inner < 0.42 or inner > 0.86 or p25_air > 0.42:
-                    continue
-                # Require enclosed dark lung (trapped_air) on two OPPOSITE sides (vertical or horizontal)
-                # so outer/posterior rib arcs (which only touch lung on one side) are 100% excluded.
-                up_air = bool(np.any(trapped_air[max(0, py - 9):max(1, py - 2), max(0, px - 2):min(grid, px + 3)]))
-                dn_air = bool(np.any(trapped_air[min(grid - 1, py + 3):min(grid, py + 10), max(0, px - 2):min(grid, px + 3)]))
-                lf_air = bool(np.any(trapped_air[max(0, py - 2):min(grid, py + 3), max(0, px - 9):max(1, px - 2)]))
-                rt_air = bool(np.any(trapped_air[max(0, py - 2):min(grid, py + 3), min(grid - 1, px + 3):min(grid, px + 10)]))
-                if not ((up_air and dn_air) or (lf_air and rt_air)):
+                y_a, y_b = max(0, py - 7), min(grid, py + 8)
+                x_a, x_b = max(0, px - 7), min(grid, px + 8)
+                halo = g_clean[y_a:y_b, x_a:x_b]
+                halo_sat = sat_mask[y_a:y_b, x_a:x_b]
+                halo_valid = halo[~halo_sat]
+                p25_air = float(np.percentile(halo_valid, 25)) if len(halo_valid) >= 12 else 0.25
+                if inner < 0.38 or inner > 0.86 or p25_air > 0.40 or float(air_halo[py, px]) < 0.14:
                     continue
                 bw = float(bc_weight[py, px]) if bc_weight is not None else 1.0
                 sc = (inner - p25_air) * (0.35 + float(air_halo[py, px])) * bw
@@ -1857,7 +1853,7 @@ class AbnormalityDetector:
                 # are analyzed (eliminates outer subcutaneous fat behind posterior ribs as well as gantry air)
                 fg = g_med[g_med > 0.08]
                 p25_fg = float(np.percentile(fg, 25)) if len(fg) else 0.22
-                bar_thr = max(0.29, min(0.36, p25_fg + 0.11))
+                bar_thr = max(0.30, min(0.37, p25_fg + 0.12))
                 barrier = g_med >= bar_thr
                 barrier[:3, :] = False
                 barrier[-3:, :] = False
@@ -1897,7 +1893,26 @@ class AbnormalityDetector:
                 trapped_air[:, max(0, body_cx - trachea_band):min(grid, body_cx + trachea_band + 1)] = False
 
                 if int(np.sum(trapped_air)) >= 60:
-                    lung_zone = self._box_blur(trapped_air.astype(np.float32), radius=2) > 0.28
+                    # Build strict inset convex-like row/column lung hull per lung half so soft-tissue
+                    # masses/nodules inside the aerated cavity are included WITHOUT ever dilating onto ribs.
+                    lung_zone = np.zeros((grid, grid), dtype=bool)
+                    for hx0, hx1 in [(ix0, max(ix0, body_cx - trachea_band)), (min(ix1, body_cx + trachea_band + 1), ix1)]:
+                        if hx1 <= hx0 + 6:
+                            continue
+                        col_bounds: Dict[int, Tuple[int, int]] = {}
+                        for px_c in range(hx0, hx1):
+                            ys_c = np.where(trapped_air[iy0:iy1, px_c])[0]
+                            if len(ys_c) >= 3:
+                                col_bounds[px_c] = (iy0 + int(ys_c.min()), iy0 + int(ys_c.max()))
+                        for py_r in range(iy0 + 1, iy1 - 1):
+                            xs_r = np.where(trapped_air[py_r, hx0:hx1])[0]
+                            if len(xs_r) < 3:
+                                continue
+                            xl, xr = hx0 + int(xs_r.min()), hx0 + int(xs_r.max())
+                            for px_c in range(xl + 1, xr):
+                                cb = col_bounds.get(px_c)
+                                if cb and (cb[0] + 1 <= py_r <= cb[1] - 1):
+                                    lung_zone[py_r, px_c] = True
                     lung_zone[:, max(0, body_cx - trachea_band):min(grid, body_cx + trachea_band + 1)] = False
                     air_halo = self._box_blur(trapped_air.astype(np.float32), radius=5)
 
