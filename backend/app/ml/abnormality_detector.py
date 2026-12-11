@@ -689,7 +689,7 @@ class AbnormalityDetector:
                     else:
                         top_crop_delta = float(sorted_m[-1])
                     if mod_key == "CT":
-                        sim_delta = 0.65 * sim_delta + 0.35 * top_crop_delta
+                        sim_delta = 0.45 * sim_delta + 0.55 * top_crop_delta
                     else:
                         # Boost localized fractures in dual-view or multi-bone hand/limb X-rays
                         sim_delta = 0.40 * sim_delta + 0.60 * top_crop_delta
@@ -1292,12 +1292,22 @@ class AbnormalityDetector:
         cands: List[Tuple[float, int, int]] = []
         for py in range(max(iy0 + 5, 8), min(iy1 - 5, grid - 6), 2):
             for px in range(max(ix0 + 5, 8), min(ix1 - 5, grid - 6), 2):
-                if not lung_zone[py, px] or sat_mask[py, px] or air_halo[py, px] < 0.18:
+                if not lung_zone[py, px] or sat_mask[py, px] or air_halo[py, px] < 0.20:
                     continue
                 inner = float(np.mean(g_clean[py - 2:py + 3, px - 2:px + 3]))
                 halo = g_clean[max(0, py - 7):min(grid, py + 8), max(0, px - 7):min(grid, px + 8)]
                 p25_air = float(np.percentile(halo, 25))
                 if inner < 0.42 or inner > 0.88 or p25_air > 0.34:
+                    continue
+                # Require aerated lung (<0.36) in at least 2 of 4 cardinal directions within 7px
+                # so solid posterior ribs / anterior chest wall edges are never boxed as lung nodules
+                cardinal_air = (
+                    int(float(np.min(g_clean[max(0, py - 8):max(1, py - 2), max(0, px - 2):min(grid, px + 3)])) < 0.35)
+                    + int(float(np.min(g_clean[min(grid - 1, py + 3):min(grid, py + 9), max(0, px - 2):min(grid, px + 3)])) < 0.35)
+                    + int(float(np.min(g_clean[max(0, py - 2):min(grid, py + 3), max(0, px - 8):max(1, px - 2)])) < 0.35)
+                    + int(float(np.min(g_clean[max(0, py - 2):min(grid, py + 3), min(grid - 1, px + 3):min(grid, px + 9)])) < 0.35)
+                )
+                if cardinal_air < 2:
                     continue
                 bw = float(bc_weight[py, px]) if bc_weight is not None else 1.0
                 sc = (inner - p25_air) * (0.35 + float(air_halo[py, px])) * bw
@@ -1307,7 +1317,7 @@ class AbnormalityDetector:
         selected: List[Tuple[float, int, int]] = []
         top_sc = cands[0][0] if cands else 0.0
         for sc, py, px in cands:
-            if selected and sc < top_sc * 0.65:
+            if selected and sc < top_sc * 0.55:
                 break
             if any(((py - sy) ** 2 + (px - sx) ** 2) ** 0.5 < 11.0 for _, sy, sx in selected):
                 continue
@@ -1871,7 +1881,7 @@ class AbnormalityDetector:
                 trapped_air[:, max(0, body_cx - trachea_band):min(grid, body_cx + trachea_band + 1)] = False
 
                 if int(np.sum(trapped_air)) >= 60:
-                    lung_zone = self._box_blur(trapped_air.astype(np.float32), radius=3) > 0.22
+                    lung_zone = self._box_blur(trapped_air.astype(np.float32), radius=2) > 0.28
                     lung_zone[:, max(0, body_cx - trachea_band):min(grid, body_cx + trachea_band + 1)] = False
                     air_halo = self._box_blur(trapped_air.astype(np.float32), radius=5)
 
