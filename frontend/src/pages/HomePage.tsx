@@ -53,10 +53,10 @@ const MODALITY_CARDS = [
   {
     key: 'CT',
     title: 'CT Scan',
-    count: '10 Pathologies',
+    count: '12 Pathologies',
     model: 'microsoft/BiomedCLIP-PubMedBERT',
     summary:
-      'Pulmonary Nodule, Ground-Glass Opacity, Intracranial Hemorrhage, Pulmonary Embolism, Emphysema, Acute Appendicitis.',
+      'Lung Cancer / Bronchogenic Carcinoma, Pulmonary Nodule, Ground-Glass Opacity, Pleural Effusion, Mediastinal Lymphadenopathy, Intracranial Hemorrhage.',
     icon: Cpu,
     accent: 'text-sky-700 border-sky-200 bg-sky-50',
   },
@@ -109,6 +109,9 @@ export const HomePage: React.FC = () => {
     try {
       const data = await api.analyzeStudy(formData);
       setAnalysisResult(data);
+      if (data?.modality) {
+        setSelectedModality(data.modality);
+      }
     } catch (err: any) {
       console.error('Analysis failed:', err);
       const detail =

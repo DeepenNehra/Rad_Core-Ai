@@ -212,6 +212,49 @@ CDS_KNOWLEDGE_BASE: Dict[str, Dict[str, Any]] = {
     },
 
     # ------------------ CT Pathologies ------------------
+    "Lung Cancer / Bronchogenic Carcinoma": {
+        "differentials": [
+            {
+                "diagnosis": "Primary Non-Small Cell Lung Cancer (Adenocarcinoma / Squamous Cell Carcinoma)",
+                "probability": 0.68,
+                "evidence": "Spiculated / lobulated solid pulmonary mass within lung parenchyma with potential satellite foci.",
+            },
+            {
+                "diagnosis": "Small Cell Lung Carcinoma (SCLC) / Neuroendocrine Tumor",
+                "probability": 0.14,
+                "evidence": "Rapidly proliferating thoracic mass, often with hilar/mediastinal nodal involvement.",
+            },
+            {
+                "diagnosis": "Pulmonary Metastases from Extrathoracic Primary",
+                "probability": 0.12,
+                "evidence": "Multiple discrete solid parenchymal nodules across lung zones.",
+            },
+            {
+                "diagnosis": "Infectious / Necrotizing Granuloma (TB / Fungal Aspergilloma)",
+                "probability": 0.06,
+                "evidence": "Mass-like parenchymal consolidation mimicking lung neoplasm.",
+            },
+        ],
+        "urgency_stratification": "CRITICAL / HIGH PRIORITY — Urgent Thoracic Oncology & Pulmonology staging workup (NCCN / Lung-RADS 4B/4X).",
+        "suggested_confirmatory_tests": [
+            "Contrast-Enhanced CT Chest + Upper Abdomen (Liver/Adrenals) with 1mm thin slices",
+            "Whole-Body 18F-FDG PET-CT scan for metabolic activity and nodal/distant M-staging",
+            "CT-guided transthoracic core needle biopsy or EBUS-TBNA for histopathology",
+            "Comprehensive Molecular Biomarker Panel (EGFR, ALK, ROS1, KRAS, BRAF, MET, RET, PD-L1)",
+            "Brain MRI with IV contrast (staging for CNS metastasis if locally advanced)",
+        ],
+        "treatment_considerations_draft": [
+            "Multidisciplinary Tumor Board review immediately following tissue + PET-CT staging",
+            "Early localized Stage I-II: Surgical lobectomy / anatomic resection or Stereotactic Body Radiotherapy (SBRT)",
+            "Locally advanced / Metastatic NSCLC: Biomarker-directed targeted therapy (e.g., Osimertinib if EGFR+) or Chemo-Immunotherapy",
+            "Mandatory smoking cessation and baseline Pulmonary Function Tests (PFTs / DLCO) prior to resection",
+        ],
+        "guidelines_referenced": [
+            "NCCN Clinical Practice Guidelines in Oncology: Non-Small Cell Lung Cancer (NSCLC 2024)",
+            "American College of Radiology (ACR) Lung-RADS Version 2022 (Category 4B/4X)",
+            "Fleischner Society Guidelines for Management of Solid Pulmonary Nodules / Masses",
+        ],
+    },
     "Pulmonary Nodule / Mass": {
         "differentials": [
             {
@@ -668,18 +711,24 @@ class CDSEngine:
 
     def _match_finding_to_kb(self, finding_label: str) -> Dict[str, Any]:
         """
-        Fuzzy match a finding label against the CDS knowledge base.
+        Match a finding label against the CDS knowledge base, preferring exact
+        longest key matches and multi-token overlap before single-token fallback.
         """
         label_lower = finding_label.lower()
-        for key, entry in self.kb.items():
+        for key, entry in sorted(self.kb.items(), key=lambda kv: len(kv[0]), reverse=True):
             if key.lower() in label_lower or label_lower in key.lower():
                 return entry
-            # Check key tokens
-            tokens = [t.strip() for t in key.replace("/", " ").replace("-", " ").split()]
-            if any(len(tok) > 4 and tok.lower() in label_lower for tok in tokens):
-                return entry
 
-        return DEFAULT_CDS
+        best_entry: Optional[Dict[str, Any]] = None
+        best_hits = 0
+        for key, entry in self.kb.items():
+            tokens = [t.strip().lower() for t in key.replace("/", " ").replace("-", " ").split() if len(t.strip()) > 3]
+            hits = sum(1 for tok in tokens if tok in label_lower)
+            if hits > best_hits:
+                best_hits = hits
+                best_entry = entry
+
+        return best_entry if best_entry is not None and best_hits > 0 else DEFAULT_CDS
 
     def _determine_urgency_stratification(self, findings: List[Dict[str, Any]]) -> str:
         """
@@ -1015,61 +1064,73 @@ class CDSEngine:
                 }
             ]
 
-        elif "nodule" in top_label or "mass" in top_label:
+        elif "lung cancer" in top_label or "bronchogenic" in top_label or "carcinoma" in top_label or "pulmonary" in top_label or "nodule" in top_label or "lung" in top_label:
             prescriptions = [
                 {
                     "medication_name": "Budesonide / Formoterol (or Symptomatic Bronchodilator)",
-                    "therapeutic_class": "Inhaled Corticosteroid / Bronchodilator (if airway reactivity present)",
-                    "used_for": "Used for relieving persistent dry cough, airway irritation, or mild exertional shortness of breath while diagnostic CT/biopsy staging is completed.",
+                    "therapeutic_class": "Inhaled Corticosteroid / Bronchodilator (Airway Symptom Relief)",
+                    "used_for": "Used for easing persistent dry cough, airway irritation, or mild exertional shortness of breath while urgent CT/PET-CT and lung biopsy staging are completed.",
                     "dosage": "As clinically indicated",
                     "frequency": "Twice daily or as directed",
-                    "duration": "Short term pending pulmonology review",
-                    "route": "Inhalation / Oral",
-                    "instructions": "Rinse mouth thoroughly after each inhaled corticosteroid puff to prevent oral thrush.",
-                    "precaution": "Symptom relief only; does not replace PET-CT / tissue biopsy staging."
+                    "duration": "Short term pending thoracic oncology / pulmonology review",
+                    "route": "Inhalation",
+                    "instructions": "Rinse mouth thoroughly after each inhaled corticosteroid dose to prevent oral thrush.",
+                    "precaution": "Symptom relief only; does not replace contrast CT chest, PET-CT, or tissue biopsy staging."
+                },
+                {
+                    "medication_name": "Paracetamol (Acetaminophen — Chest/Pleuritic Ache)",
+                    "therapeutic_class": "Non-Opioid Analgesic",
+                    "used_for": "Used for relieving dull thoracic wall or pleuritic discomfort safely without masking fever or bleeding risk prior to CT-guided biopsy.",
+                    "dosage": "500 - 650 mg",
+                    "frequency": "Every 6 - 8 hours as needed",
+                    "duration": "Short term during diagnostic workup",
+                    "route": "Oral tablet",
+                    "instructions": "Take with water; avoid aspirin/NSAIDs before biopsy unless cleared by pulmonology.",
+                    "precaution": "Do not exceed 3000 mg in 24 hours."
                 }
             ]
             things_to_avoid = [
-                "🚫 ALL tobacco products, secondhand smoke, and occupational carcinogen inhalation (radon, asbestos).",
-                "🚫 Missing the scheduled surveillance CT imaging timeline.",
-                "🚫 Unverified alternative herbal remedies that delay clinical staging."
+                "🚫 ALL tobacco products, vaping, secondhand smoke, and occupational carcinogens (radon, asbestos, diesel exhaust).",
+                "🚫 Blood-Thinning NSAIDs / Aspirin Without Clearance: May need temporary hold before CT-guided lung biopsy or bronchoscopy.",
+                "🚫 Delaying Contrast Chest CT, PET-CT, or Tissue Biopsy Appointments.",
+                "🚫 Unverified alternative/herbal remedies that delay definitive oncology staging."
             ]
             lifestyle_suggestions = [
-                "🚭 Immediate complete smoking cessation program enrollment.",
-                "🥗 Mediterranean diet rich in antioxidants, fresh fruits, and cruciferous vegetables.",
-                "🏃 Regular moderate aerobic exercise (walking 30 minutes daily)."
+                "🚭 Immediate Enrollment in Structured Smoking Cessation Support.",
+                "🥗 High-Protein Antioxidant Nutrition: Balanced protein (eggs, lentils, lean poultry, fish) and cruciferous vegetables to preserve strength during workup.",
+                "🫁 Baseline Pulmonary Function & Oxygen Tracking: Record resting breathlessness and SpO2 before thoracic oncology consult."
             ]
             red_flags = [
-                "🚨 Unexplained weight loss (>5% over 1 month) or persistent night sweats.",
-                "🚨 Hemoptysis (blood streaks in sputum).",
-                "🚨 Persistent hoarseness of voice or persistent focal bone pain."
+                "🚨 Hemoptysis (coughing up blood or blood-streaked sputum).",
+                "🚨 Rapidly worsening shortness of breath, chest pain, or resting SpO2 < 92%.",
+                "🚨 Unexplained weight loss (>5%), persistent hoarseness, or facial/neck swelling (SVC compression sign)."
             ]
             sequential_plan = [
                 {
                     "step_number": 1,
-                    "phase": "Risk Stratification & Prior Image Comparison",
-                    "timeframe": "Week 1",
+                    "phase": "Urgent Thoracic Staging & Prior Imaging Comparison",
+                    "timeframe": "Days 1 — 3",
                     "actions": [
-                        "Retrieve any previous chest CT/X-rays from past 1-5 years to evaluate doubling time.",
-                        "Apply Fleischner Society 2017 high-risk vs low-risk criteria based on nodule size."
+                        "Obtain contrast-enhanced CT Chest & Upper Abdomen plus 18F-FDG PET-CT to stage primary mass, satellite nodules, and hilar/mediastinal nodes.",
+                        "Urgent Pulmonology / Thoracic Oncology referral."
                     ]
                 },
                 {
                     "step_number": 2,
-                    "phase": "High-Resolution Diagnostic Imaging",
-                    "timeframe": "Weeks 2 — 4",
+                    "phase": "Tissue Biopsy & Molecular Profiling",
+                    "timeframe": "Days 4 — 14",
                     "actions": [
-                        "Undergo thin-slice (1mm) Contrast-Enhanced CT Chest or PET-CT scan.",
-                        "Pulmonology / Thoracic Oncology multidisciplinary review."
+                        "Perform CT-guided core biopsy or EBUS-TBNA for definitive histopathology.",
+                        "Run comprehensive genomic biomarkers (EGFR, ALK, ROS1, KRAS, PD-L1) and baseline PFTs."
                     ]
                 },
                 {
                     "step_number": 3,
-                    "phase": "Tissue Biopsy or Serial Surveillance",
-                    "timeframe": "Months 3 — 12",
+                    "phase": "Multidisciplinary Tumor Board Definitive Therapy",
+                    "timeframe": "Weeks 2 — 6",
                     "actions": [
-                        "Execute CT-guided core biopsy if PET positive or >8mm solid nodule.",
-                        "Otherwise, follow Fleischner protocol for 6 or 12-month low-dose CT follow-up."
+                        "Finalize Stage-guided plan: curative surgical lobectomy/SBRT vs targeted therapy / chemo-immunotherapy.",
+                        "Initiate pulmonary rehabilitation and nutritional optimization."
                     ]
                 }
             ]
@@ -1179,7 +1240,7 @@ class CDSEngine:
                 }
             ]
 
-        elif "intracranial" in top_label or "brain" in top_label or "tumor" in top_label or "lesion" in top_label or "edema" in top_label or "stroke" in top_label or "hemorrhage" in top_label:
+        elif "intracranial" in top_label or "brain" in top_label or "cerebral" in top_label or "glioma" in top_label or "edema" in top_label or "stroke" in top_label or "hemorrhage" in top_label:
             prescriptions = [
                 {
                     "medication_name": "Dexamethasone (Specialist Neuro-Initiated)",

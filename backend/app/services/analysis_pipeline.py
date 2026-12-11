@@ -80,7 +80,12 @@ def _analyze_multi_view_mri(
         best_split_score = -1.0
 
         for sp in splits:
-            sp_findings, sp_ruled = _detector.predict(sp["norm_array"], sp["pil_img"], modality=modality)
+            sp_findings, sp_ruled = _detector.predict(
+                sp["norm_array"],
+                sp["pil_img"],
+                modality=modality,
+                allow_cross_route=False,
+            )
             non_norm = [f for f in sp_findings if "Normal" not in f.get("label", "")]
             top_score = max((float(f.get("confidence", 0.0)) for f in non_norm), default=0.0)
             view_label = f"{seq_tag} · {sp['plane']}" if len(items) > 1 or is_nifti else sp["plane"]
@@ -278,20 +283,26 @@ def run_full_analysis(
     # --------------------------------------------------------------------------
     # Step 2: Foundation Model Vision Detection
     # --------------------------------------------------------------------------
+    resolved_modality = modality
     if not is_multi_or_3d_mri:
         raw_findings, ruled_out = _detector.predict(norm_array, pil_img, modality=modality)
+        auto_mod = next((f.get("resolved_modality") for f in raw_findings if f.get("resolved_modality")), None)
+        if auto_mod:
+            resolved_modality = auto_mod
+        elif any(str(f.get("id", "")).startswith("FINDING-ORTHO") for f in raw_findings):
+            resolved_modality = "X-Ray (Bone / Fracture)"
 
     evidence_chain.append({
         "step": 2,
         "stage": "Multimodal Vision Inference",
         "description": (
-            f"Executed {_detector.active_engine} on {modality} scan"
+            f"Executed {_detector.active_engine} on {resolved_modality} scan"
             f"{' (multi-sequence / 3-plane brain fusion)' if is_multi_or_3d_mri else ''}. "
             f"Screened disease knowledge base, detected {len(raw_findings)} potential abnormality candidates, "
             f"ruled out {len(ruled_out)} conditions."
         ),
         "data": {
-            "modality": modality,
+            "modality": resolved_modality,
             "raw_candidates_count": len(raw_findings),
             "ruled_out_count": len(ruled_out),
             "multi_view_fused": is_multi_or_3d_mri,
@@ -336,9 +347,10 @@ def run_full_analysis(
     # --------------------------------------------------------------------------
     # Step 5: Structured Radiology Report Generation
     # --------------------------------------------------------------------------
-    resolved_modality = modality
     if any(str(f.get("id", "")).startswith("FINDING-ORTHO") for f in passed_findings):
         resolved_modality = "X-Ray (Bone / Fracture)"
+    elif any(f.get("resolved_modality") for f in passed_findings):
+        resolved_modality = next(f["resolved_modality"] for f in passed_findings if f.get("resolved_modality"))
 
     report = _report_generator.generate(
         findings=passed_findings,

@@ -1,5 +1,6 @@
 import os
 import logging
+from collections import deque
 import numpy as np
 from typing import List, Dict, Any, Tuple, Optional
 from PIL import Image
@@ -96,26 +97,36 @@ MODALITY_KNOWLEDGE_BASE = {
     "CT": {
         "model_name": "microsoft/BiomedCLIP-PubMedBERT_256-vit_base_patch16_224",
         "pathologies": [
-            "Pulmonary Nodule / Mass", "Ground-Glass Opacity (GGO)",
-            "Intracranial Hemorrhage", "Pulmonary Embolism",
-            "Centrilobular Emphysema", "Mediastinal Lymphadenopathy",
-            "Pneumoperitoneum", "Acute Appendicitis",
-            "Aortic Aneurysm", "Hepatic / Renal Solid Mass"
+            "Lung Cancer / Bronchogenic Carcinoma (Pulmonary Mass)",
+            "Pulmonary Nodule (Spiculated / Metastatic Focus)",
+            "Ground-Glass Opacity (GGO)",
+            "Pleural Effusion (Thoracic CT)",
+            "Mediastinal Lymphadenopathy",
+            "Intracranial Hemorrhage",
+            "Pulmonary Embolism",
+            "Centrilobular Emphysema",
+            "Pneumoperitoneum",
+            "Acute Appendicitis",
+            "Aortic Aneurysm",
+            "Hepatic / Renal Solid Mass"
         ],
         "anatomical_mappings": {
-            "Pulmonary Nodule / Mass": "Right Upper Lobe (Posterior Segment)",
+            "Lung Cancer / Bronchogenic Carcinoma (Pulmonary Mass)": "Left / Right Lung Parenchyma (Primary Tumor Mass)",
+            "Pulmonary Nodule (Spiculated / Metastatic Focus)": "Lung Parenchyma (Satellite / Spiculated Nodule)",
             "Ground-Glass Opacity (GGO)": "Bilateral Peripheral / Subpleural Parenchyma",
+            "Pleural Effusion (Thoracic CT)": "Dependent Pleural Space",
+            "Mediastinal Lymphadenopathy": "Subcarinal / Station 7 Pretracheal Space",
             "Intracranial Hemorrhage": "Left Frontoparietal Extra-Axial Space",
             "Pulmonary Embolism": "Main & Bifurcation of Right Pulmonary Artery",
             "Centrilobular Emphysema": "Bilateral Upper Lobe Apical Segments",
-            "Mediastinal Lymphadenopathy": "Subcarinal / Station 7 Pretracheal Space",
             "Pneumoperitoneum": "Subdiaphragmatic Free Air Space",
             "Acute Appendicitis": "Right Lower Quadrant Cecal Base",
             "Aortic Aneurysm": "Infrarenal Abdominal Aorta (>30mm)",
             "Hepatic / Renal Solid Mass": "Hepatic Segment VI / Left Renal Cortex"
         },
         "default_bounding_boxes": {
-            "Pulmonary Nodule / Mass": {"x": 320, "y": 210, "width": 85, "height": 85},
+            "Lung Cancer / Bronchogenic Carcinoma (Pulmonary Mass)": {"x": 310, "y": 195, "width": 95, "height": 95},
+            "Pulmonary Nodule (Spiculated / Metastatic Focus)": {"x": 320, "y": 210, "width": 85, "height": 85},
             "Ground-Glass Opacity (GGO)": {"x": 180, "y": 310, "width": 160, "height": 140},
             "Intracranial Hemorrhage": {"x": 190, "y": 180, "width": 130, "height": 95}
         }
@@ -265,18 +276,32 @@ _BIOMEDCLIP_PROMPTS: Dict[str, List[Dict[str, Any]]] = {
     ],
     "CT": [
         {
-            "id": "FINDING-CT-NOD-01",
-            "label": "Pulmonary Nodule (Spiculated)",
+            "id": "FINDING-CT-CA-01",
+            "region": "chest",
+            "label": "Lung Cancer / Bronchogenic Carcinoma (Pulmonary Mass)",
             "prompts": [
-                "an axial chest CT scan showing a pulmonary lung nodule or mass",
-                "a thoracic CT scan with a focal parenchymal lung lesion",
+                "an axial chest CT scan showing lung cancer or primary bronchogenic carcinoma mass in the lung",
+                "a thoracic CT scan with a large solid pulmonary tumor or malignant lung mass",
             ],
-            "severity": "Moderate (Requires Fleischner Follow-up)",
-            "is_critical": False,
-            "evidence": "Solid parenchymal pulmonary nodule with irregular margins surrounded by aerated lung.",
+            "severity": "Severe (Suspected Primary Lung Malignancy)",
+            "is_critical": True,
+            "evidence": "Lobulated / spiculated solid pulmonary parenchymal mass highly suspicious for primary lung carcinoma; urgent PET-CT and tissue staging advised.",
         },
         {
-            "id": "FINDING-CT-GGO-02",
+            "id": "FINDING-CT-NOD-02",
+            "region": "chest",
+            "label": "Pulmonary Nodule (Spiculated / Metastatic Focus)",
+            "prompts": [
+                "an axial chest CT scan showing pulmonary lung nodules or metastatic satellite lesions",
+                "a thoracic CT scan with focal round parenchymal lung nodules",
+            ],
+            "severity": "Moderate-High (Fleischner / Lung-RADS Follow-Up)",
+            "is_critical": False,
+            "evidence": "Discrete solid parenchymal pulmonary nodule(s) within aerated lung suspicious for satellite or metastatic foci.",
+        },
+        {
+            "id": "FINDING-CT-GGO-03",
+            "region": "chest",
             "label": "Ground-Glass Opacity (GGO)",
             "prompts": [
                 "a chest CT scan showing bilateral ground-glass opacity in the lungs",
@@ -287,7 +312,32 @@ _BIOMEDCLIP_PROMPTS: Dict[str, List[Dict[str, Any]]] = {
             "evidence": "Hazy ground-glass parenchymal attenuation preserving underlying bronchial margins.",
         },
         {
-            "id": "FINDING-CT-ICH-03",
+            "id": "FINDING-CT-EFF-04",
+            "region": "chest",
+            "label": "Pleural Effusion (Thoracic CT)",
+            "prompts": [
+                "an axial chest CT scan showing pleural effusion fluid layering posteriorly in the hemithorax",
+                "a thoracic CT scan with pleural fluid collection",
+            ],
+            "severity": "Moderate",
+            "is_critical": False,
+            "evidence": "Dependent crescentic low-attenuation fluid collection within the posterior pleural space.",
+        },
+        {
+            "id": "FINDING-CT-LN-05",
+            "region": "chest",
+            "label": "Mediastinal Lymphadenopathy",
+            "prompts": [
+                "a chest CT scan showing enlarged mediastinal or hilar lymph nodes",
+                "a thoracic CT scan with hilar lymphadenopathy accompanying a lung tumor",
+            ],
+            "severity": "Moderate-High",
+            "is_critical": False,
+            "evidence": "Enlarged mediastinal/hilar nodal station (>10 mm short axis) raising suspicion for nodal spread.",
+        },
+        {
+            "id": "FINDING-CT-ICH-06",
+            "region": "head",
             "label": "Intracranial Hemorrhage",
             "prompts": [
                 "a head CT scan showing acute intracranial hemorrhage or brain bleed",
@@ -493,10 +543,59 @@ class AbnormalityDetector:
                     return "X-Ray (Bone / Fracture)"
         return "X-Ray"
 
+    def _detect_ct_mri_route(
+        self,
+        pil_img: Image.Image,
+        mod_key: str,
+        allow_cross_route: bool = True,
+    ) -> Tuple[str, Optional[str]]:
+        """
+        Visually verify CT vs MRI and Head CT vs Chest/Lung CT via BiomedCLIP so a Chest CT
+        accidentally uploaded under 'MRI' is routed to 'CT' (and Head CT never receives lung diagnoses).
+        """
+        if not self._has_real_biomedclip() or mod_key not in ("CT", "MRI"):
+            return mod_key, None
+
+        img_t = self.biomedclip_preprocess(pil_img.convert("RGB")).unsqueeze(0).to(self.device)
+        with torch.no_grad():
+            img_f = self.biomedclip_model.encode_image(img_t)
+            img_f = img_f / img_f.norm(dim=-1, keepdim=True)
+            txt_f = self._encode_texts([
+                "an axial chest CT scan of human thorax showing dark air-filled lungs, ribcage, and lung tumor or nodules",
+                "an axial non-contrast head CT scan showing bright white skull bone and brain parenchyma",
+                "a brain MRI scan showing folded cerebral cortex, sulci, ventricles, or brain tumor",
+                "a spine or knee musculoskeletal MRI scan showing vertebral discs or joint cartilage",
+            ])
+            logits = (img_f @ txt_f.T).squeeze(0) * 100.0
+            probs = torch.softmax(logits, dim=-1).cpu().numpy()
+
+        p_chest_ct = float(probs[0])
+        p_head_ct = float(probs[1])
+        p_mri = float(probs[2] + probs[3])
+        p_ct = p_chest_ct + p_head_ct
+
+        resolved_mod = mod_key
+        if allow_cross_route:
+            if mod_key == "MRI":
+                if p_chest_ct >= 0.72 and p_chest_ct > p_mri + 0.18:
+                    resolved_mod = "CT"
+                elif p_head_ct >= 0.78 and p_head_ct > p_mri + 0.25:
+                    resolved_mod = "CT"
+            elif mod_key == "CT":
+                if p_mri >= 0.78 and p_mri > p_ct + 0.25:
+                    resolved_mod = "MRI"
+
+        ct_region: Optional[str] = None
+        if resolved_mod == "CT":
+            ct_region = "head" if p_head_ct > p_chest_ct + 0.08 else "chest"
+        return resolved_mod, ct_region
+
     def _run_real_biomedclip_inference(
         self,
         pil_img: Image.Image,
         mod_key: str,
+        ct_region: Optional[str] = None,
+        resolved_modality_override: Optional[str] = None,
     ) -> Optional[Tuple[List[Dict[str, Any]], List[str]]]:
         """
         Executes real zero-shot Vision-Language classification + prompt-ensemble
@@ -505,7 +604,13 @@ class AbnormalityDetector:
         if not self._has_real_biomedclip():
             return None
 
-        candidates = _BIOMEDCLIP_PROMPTS.get(mod_key, _BIOMEDCLIP_PROMPTS["X-Ray"])
+        all_candidates = _BIOMEDCLIP_PROMPTS.get(mod_key, _BIOMEDCLIP_PROMPTS["X-Ray"])
+        if mod_key == "CT" and ct_region in ("chest", "head"):
+            candidates = [c for c in all_candidates if c.get("region") in (None, ct_region)]
+            if not candidates:
+                candidates = all_candidates
+        else:
+            candidates = all_candidates
         normal_prompts = _NORMAL_PROMPTS.get(mod_key, _NORMAL_PROMPTS["X-Ray"])
 
         img_tensor = self.biomedclip_preprocess(pil_img.convert("RGB")).unsqueeze(0).to(self.device)
@@ -543,7 +648,7 @@ class AbnormalityDetector:
             norm_feats = self._encode_texts(normal_prompts)
             norm_sim = float(np.mean((img_feat @ norm_feats.T).squeeze(0).cpu().numpy()))
 
-            roi = self._localize_scan_regions(pil_img, mod_key)
+            roi = self._localize_scan_regions(pil_img, mod_key, ct_region=ct_region)
             precomputed_crops = None
             if mod_key == "X-Ray (Bone / Fracture)":
                 try:
@@ -552,15 +657,23 @@ class AbnormalityDetector:
                     )
                 except Exception as exc:
                     logger.warning("Bone multi-crop encoding skipped: %s", exc)
+            elif mod_key == "CT" and ct_region == "chest":
+                try:
+                    precomputed_crops = self._encode_ct_lung_quadrants(pil_img, norm_feats)
+                except Exception as exc:
+                    logger.warning("CT lung quadrant crop encoding skipped: %s", exc)
 
             raw_scored: List[Tuple[Dict[str, Any], Any]] = []
             ruled_out: List[str] = []
             fx_c_feats = None
+            ct_ca_feats = None
 
             for c in candidates:
                 c_feats = self._encode_texts(c["prompts"])
                 if fx_c_feats is None and "Acute Bone Fracture" in c["label"]:
                     fx_c_feats = c_feats
+                if ct_ca_feats is None and ("Lung Cancer" in c["label"] or "Pulmonary Nodule" in c["label"]):
+                    ct_ca_feats = c_feats
                 sims = (img_feat @ c_feats.T).squeeze(0).cpu().numpy()
                 mean_sim = float(np.mean(sims))
                 prompt_std = float(np.std(sims)) if len(sims) > 1 else 0.03
@@ -575,8 +688,11 @@ class AbnormalityDetector:
                         top_crop_delta = 0.72 * float(sorted_m[-1]) + 0.28 * float(sorted_m[-2])
                     else:
                         top_crop_delta = float(sorted_m[-1])
-                    # Boost localized fractures in dual-view or multi-bone hand/limb X-rays
-                    sim_delta = 0.40 * sim_delta + 0.60 * top_crop_delta
+                    if mod_key == "CT":
+                        sim_delta = 0.65 * sim_delta + 0.35 * top_crop_delta
+                    else:
+                        # Boost localized fractures in dual-view or multi-bone hand/limb X-rays
+                        sim_delta = 0.40 * sim_delta + 0.60 * top_crop_delta
 
                 # Calibrated logistic probability comparing pathology vs normal reference
                 margin = sim_delta * 28.0
@@ -586,20 +702,20 @@ class AbnormalityDetector:
                 epistemic_unc = float(np.clip(0.04 + prompt_std * 4.5 + (1.0 - abs(prob - 0.5) * 2.0) * 0.25, 0.03, 0.55))
 
                 if prob >= 0.54:
-                    raw_scored.append((
-                        {
-                            "id": c["id"],
-                            "label": c["label"],
-                            "anatomical_location": self._resolve_anatomical_location(mod_key, c["label"], roi),
-                            "confidence": round(prob, 3),
-                            "uncertainty": round(epistemic_unc, 3),
-                            "severity": c["severity"],
-                            "bounding_box": roi["primary"] if len(raw_scored) == 0 else roi.get("secondary", roi["primary"]),
-                            "evidence_text": c["evidence"],
-                            "is_critical": c["is_critical"],
-                        },
-                        c_feats,
-                    ))
+                    item_dict = {
+                        "id": c["id"],
+                        "label": c["label"],
+                        "anatomical_location": self._resolve_anatomical_location(mod_key, c["label"], roi),
+                        "confidence": round(prob, 3),
+                        "uncertainty": round(epistemic_unc, 3),
+                        "severity": c["severity"],
+                        "bounding_box": roi["primary"] if len(raw_scored) == 0 else roi.get("secondary", roi["primary"]),
+                        "evidence_text": c["evidence"],
+                        "is_critical": c["is_critical"],
+                    }
+                    if resolved_modality_override:
+                        item_dict["resolved_modality"] = resolved_modality_override
+                    raw_scored.append((item_dict, c_feats))
                 else:
                     ruled_out.append(f"{c['label']}: Negative ({(1.0 - prob) * 100:.1f}% normal)")
 
@@ -612,9 +728,14 @@ class AbnormalityDetector:
                     self._refine_fracture_peaks_with_biomedclip(roi, precomputed_crops, fx_c_feats, pil_img.size)
                 except Exception as exc:
                     logger.warning("Bone BiomedCLIP peak fusion fallback used: %s", exc)
+            elif mod_key == "CT" and ct_region == "chest" and precomputed_crops is not None and ct_ca_feats is not None:
+                try:
+                    self._refine_ct_lung_lesions_with_biomedclip(roi, precomputed_crops, ct_ca_feats, pil_img.size)
+                except Exception as exc:
+                    logger.warning("CT lung BiomedCLIP peak fusion fallback used: %s", exc)
 
             # Refine each abnormal finding's bounding box using batched BiomedCLIP patch saliency
-            if top_items:
+            if top_items and not (mod_key == "CT" and ct_region == "chest" and roi.get("ct_peaks")):
                 try:
                     self._refine_boxes_with_biomedclip(
                         pil_img,
@@ -632,11 +753,13 @@ class AbnormalityDetector:
             # For bone fracture radiographs, emit bounding boxes for every distinct fracture site detected
             if mod_key == "X-Ray (Bone / Fracture)" and scored:
                 scored = self._expand_multi_fracture_findings(scored, roi, pil_img.size)
+            elif mod_key == "CT" and ct_region == "chest" and scored and roi.get("ct_peaks"):
+                scored = self._expand_multi_ct_lesion_findings(scored, roi, pil_img.size)
 
             # If scan looks normal across all candidates, return clean Normal / Unremarkable finding
             if not scored:
                 normal_conf = round(float(np.clip(0.84 + max(0.0, (norm_sim - 0.25)) * 0.4, 0.80, 0.96)), 3)
-                return ([{
+                norm_item = {
                     "id": "FINDING-NORMAL-01",
                     "label": "Normal / Unremarkable Scan",
                     "anatomical_location": MODALITY_KNOWLEDGE_BASE[mod_key]["anatomical_mappings"].get(
@@ -649,7 +772,10 @@ class AbnormalityDetector:
                     "bounding_box": None,
                     "evidence_text": "BiomedCLIP zero-shot alignment matches normative unremarkable radiological appearance.",
                     "is_critical": False,
-                }], ruled_out or ["Acute major pathology: Negative"])
+                }
+                if resolved_modality_override:
+                    norm_item["resolved_modality"] = resolved_modality_override
+                return ([norm_item], ruled_out or ["Acute major pathology: Negative"])
 
             return scored, ruled_out[:5]
 
@@ -731,8 +857,14 @@ class AbnormalityDetector:
                 return f"{side_str} Cranial Vault / Extra-Axial Space" if side_str in ("Left", "Right") else "Intracranial / Extra-Axial Space"
             if "Ground-Glass" in label:
                 return "Bilateral Subpleural / Peripheral Lung Fields"
+            if "Pleural Effusion" in label:
+                return f"{side_str} Posterior Pleural Space" if side_str in ("Left", "Right") else "Thoracic Pleural Space"
+            if "Lymphadenopathy" in label or "Mediastinal" in label:
+                return "Mediastinum & Hilar Nodal Stations"
+            if "Lung Cancer" in label or "Bronchogenic" in label or "Pulmonary Mass" in label:
+                return f"{side_str} Lung Parenchyma (Primary Tumor Mass)" if side_str in ("Left", "Right") else "Pulmonary Parenchyma (Primary Mass)"
             if "Pulmonary Nodule" in label:
-                return f"{side_str} Lung Parenchyma (Focal Opacity / Nodule)" if side_str in ("Left", "Right") else "Pulmonary Parenchyma (Focal Nodule)"
+                return f"{side_str} Lung Parenchyma (Focal Nodule / Lesion)" if side_str in ("Left", "Right") else "Pulmonary Parenchyma (Focal Nodule)"
         if mod_key == "X-Ray":
             if "Cardiomegaly" in label:
                 return "Cardiac Silhouette & Mediastinum"
@@ -1084,6 +1216,244 @@ class AbnormalityDetector:
         out = [base_fx] + extra_findings + other_findings
         return out[:4]
 
+    def _encode_ct_lung_quadrants(
+        self,
+        pil_img: Image.Image,
+        norm_feats: Any,
+    ) -> Tuple[Any, Any, Dict[str, Any]]:
+        """Encode 4 anatomical lung quadrants (Right/Left Upper & Lower) in a single BiomedCLIP batch."""
+        w, h = pil_img.size
+        grid = 96
+        g = np.asarray(
+            pil_img.convert("L").resize((grid, grid), Image.Resampling.BILINEAR),
+            dtype=np.float32,
+        ) / 255.0
+        iy0, ix0, iy1, ix1 = self._compute_scan_interior(g)
+        int_x0 = ix0 / grid
+        int_y0 = iy0 / grid
+        int_w = (ix1 - ix0) / grid
+        int_h = (iy1 - iy0) / grid
+
+        quads = [
+            (0.05, 0.12, 0.45, 0.45),  # Right Upper Lung
+            (0.50, 0.12, 0.45, 0.45),  # Left Upper Lung
+            (0.05, 0.43, 0.45, 0.45),  # Right Lower Lung
+            (0.50, 0.43, 0.45, 0.45),  # Left Lower Lung
+        ]
+        crop_specs: List[Tuple[float, float, float, float]] = []
+        crops_tensor = []
+        rgb_img = pil_img.convert("RGB")
+        for qx, qy, qw, qh in quads:
+            fx0 = int_x0 + qx * int_w
+            fy0 = int_y0 + qy * int_h
+            fw_n = qw * int_w
+            fh_n = qh * int_h
+            px0 = max(0, int(round(fx0 * w)))
+            py0 = max(0, int(round(fy0 * h)))
+            px1 = min(w, max(px0 + 16, int(round((fx0 + fw_n) * w))))
+            py1 = min(h, max(py0 + 16, int(round((fy0 + fh_n) * h))))
+            crop_specs.append((fx0, fy0, fw_n, fh_n))
+            crops_tensor.append(self.biomedclip_preprocess(rgb_img.crop((px0, py0, px1, py1))))
+
+        batch = torch.stack(crops_tensor).to(self.device)
+        with torch.no_grad():
+            crop_feats = self.biomedclip_model.encode_image(batch)
+            crop_feats = crop_feats / crop_feats.norm(dim=-1, keepdim=True)
+            patch_norm = (crop_feats @ norm_feats.T).mean(dim=-1).cpu().numpy()
+
+        info = {
+            "w": w, "h": h, "grid": grid,
+            "iy0": iy0, "ix0": ix0, "iy1": iy1, "ix1": ix1,
+            "int_x0": int_x0, "int_y0": int_y0, "int_w": int_w, "int_h": int_h,
+            "crop_specs": crop_specs,
+        }
+        return crop_feats, patch_norm, info
+
+    def _extract_ct_lung_peaks(
+        self,
+        g_clean: np.ndarray,
+        lung_zone: np.ndarray,
+        air_halo: np.ndarray,
+        sat_mask: np.ndarray,
+        bounds: Tuple[int, int, int, int],
+        body_cx: int,
+        img_size: Tuple[int, int],
+        bc_weight: Optional[np.ndarray] = None,
+    ) -> List[Dict[str, Any]]:
+        """Extract intra-parenchymal lung tumor & nodule peaks using dark-lung halo contrast."""
+        iy0, ix0, iy1, ix1 = bounds
+        grid = g_clean.shape[0]
+        w, h = img_size
+        int_x0 = ix0 / grid
+        int_y0 = iy0 / grid
+        int_w = (ix1 - ix0) / grid
+        int_h = (iy1 - iy0) / grid
+
+        cands: List[Tuple[float, int, int]] = []
+        for py in range(max(iy0 + 5, 8), min(iy1 - 5, grid - 6), 2):
+            for px in range(max(ix0 + 5, 8), min(ix1 - 5, grid - 6), 2):
+                if not lung_zone[py, px] or sat_mask[py, px] or air_halo[py, px] < 0.18:
+                    continue
+                inner = float(np.mean(g_clean[py - 2:py + 3, px - 2:px + 3]))
+                halo = g_clean[max(0, py - 7):min(grid, py + 8), max(0, px - 7):min(grid, px + 8)]
+                p25_air = float(np.percentile(halo, 25))
+                if inner < 0.42 or inner > 0.88 or p25_air > 0.34:
+                    continue
+                bw = float(bc_weight[py, px]) if bc_weight is not None else 1.0
+                sc = (inner - p25_air) * (0.35 + float(air_halo[py, px])) * bw
+                cands.append((sc, py, px))
+
+        cands.sort(key=lambda t: t[0], reverse=True)
+        selected: List[Tuple[float, int, int]] = []
+        top_sc = cands[0][0] if cands else 0.0
+        for sc, py, px in cands:
+            if selected and sc < top_sc * 0.65:
+                break
+            if any(((py - sy) ** 2 + (px - sx) ** 2) ** 0.5 < 11.0 for _, sy, sx in selected):
+                continue
+            selected.append((sc, py, px))
+            if len(selected) >= 3:
+                break
+
+        if not selected:
+            return []
+
+        box_w = max(0.11, min(int_w * 0.21, 0.16))
+        box_h = max(0.11, min(int_h * 0.21, 0.16))
+        peaks: List[Dict[str, Any]] = []
+        for sc, py, px in selected:
+            fx = max(int_x0 + 0.02, min(px / grid - box_w * 0.5, int_x0 + int_w - box_w - 0.02))
+            fy = max(int_y0 + 0.02, min(py / grid - box_h * 0.5, int_y0 + int_h - box_h - 0.02))
+            side = "Right" if px < body_cx else "Left"
+            zone = "Upper" if py < (iy0 + 0.42 * (iy1 - iy0)) else "Lower" if py > (iy0 + 0.62 * (iy1 - iy0)) else "Mid"
+            peaks.append({
+                "score": float(sc),
+                "side": side,
+                "zone": zone,
+                "box": self._scale_box(w, h, fx, fy, box_w, box_h),
+            })
+        return peaks
+
+    def _refine_ct_lung_lesions_with_biomedclip(
+        self,
+        roi: Dict[str, Any],
+        precomputed_crops: Tuple[Any, Any, Dict[str, Any]],
+        ca_c_feats: Any,
+        img_size: Tuple[int, int],
+    ) -> None:
+        """Weight enclosed lung lesion candidates by BiomedCLIP thoracic quadrant cancer/nodule margin."""
+        g_clean = roi.get("g_clean")
+        lung_zone = roi.get("lung_zone")
+        air_halo = roi.get("air_halo")
+        sat_mask = roi.get("sat_mask")
+        bounds = roi.get("bounds")
+        body_cx = roi.get("body_cx")
+        if g_clean is None or lung_zone is None or air_halo is None or bounds is None or body_cx is None:
+            return
+
+        crop_feats, patch_norm, info = precomputed_crops
+        grid = info["grid"]
+        crop_specs = info["crop_specs"]
+        with torch.no_grad():
+            ca_sims = (crop_feats @ ca_c_feats.T).mean(dim=-1).cpu().numpy()
+        margins = ca_sims - patch_norm
+
+        lo = float(np.min(margins)) if len(margins) else 0.0
+        span = max(1e-4, float(np.max(margins) - lo)) if len(margins) else 1e-4
+        bc_sum = np.zeros((grid, grid), dtype=np.float32)
+        bc_cnt = np.zeros((grid, grid), dtype=np.float32)
+        for idx, (fx0, fy0, fw_n, fh_n) in enumerate(crop_specs):
+            rk = max(0.0, min(1.0, (float(margins[idx]) - lo) / span))
+            wp = 0.25 + 1.65 * (rk ** 2)
+            gy0, gy1 = max(0, int(round(fy0 * grid))), min(grid, int(round((fy0 + fh_n) * grid)))
+            gx0, gx1 = max(0, int(round(fx0 * grid))), min(grid, int(round((fx0 + fw_n) * grid)))
+            bc_sum[gy0:gy1, gx0:gx1] += wp
+            bc_cnt[gy0:gy1, gx0:gx1] += 1.0
+
+        bc_weight = np.ones((grid, grid), dtype=np.float32)
+        mk = bc_cnt > 0
+        bc_weight[mk] = bc_sum[mk] / bc_cnt[mk]
+
+        ct_peaks = self._extract_ct_lung_peaks(
+            g_clean=g_clean,
+            lung_zone=lung_zone,
+            air_halo=air_halo,
+            sat_mask=sat_mask if sat_mask is not None else np.zeros_like(g_clean, dtype=bool),
+            bounds=bounds,
+            body_cx=int(body_cx),
+            img_size=img_size,
+            bc_weight=bc_weight,
+        )
+        if ct_peaks:
+            roi["ct_peaks"] = ct_peaks
+            roi["primary"] = ct_peaks[0]["box"]
+            roi["secondary"] = ct_peaks[1]["box"] if len(ct_peaks) > 1 else ct_peaks[0]["box"]
+            roi["side"] = ct_peaks[0]["side"]
+
+    def _expand_multi_ct_lesion_findings(
+        self,
+        scored: List[Dict[str, Any]],
+        roi: Dict[str, Any],
+        img_size: Tuple[int, int],
+    ) -> List[Dict[str, Any]]:
+        """Ground primary Lung Cancer mass and any distinct satellite lung nodules onto exact intra-lung peaks."""
+        peaks = roi.get("ct_peaks") or []
+        if not peaks:
+            return scored
+
+        ca_idx = next(
+            (i for i, f in enumerate(scored) if "Lung Cancer" in f.get("label", "") or "Pulmonary Nodule" in f.get("label", "")),
+            None,
+        )
+        if ca_idx is None:
+            return scored
+
+        w, h = img_size
+        min_dim = min(w, h)
+        base = scored[ca_idx]
+        p0 = peaks[0]
+        base["bounding_box"] = p0["box"]
+        base["anatomical_location"] = f"{p0['side']} {p0['zone']} Lung Parenchyma (Primary Tumor / Mass Focus)"
+        used_boxes = [p0["box"]]
+
+        nod_idx = next(
+            (i for i, f in enumerate(scored) if i != ca_idx and "Pulmonary Nodule" in f.get("label", "")),
+            None,
+        )
+        extra_findings: List[Dict[str, Any]] = []
+        for idx, pk in enumerate(peaks[1:3], start=2):
+            used_boxes.append(pk["box"])
+            if idx == 2 and nod_idx is not None:
+                nod = scored[nod_idx]
+                nod["bounding_box"] = pk["box"]
+                nod["anatomical_location"] = f"{pk['side']} {pk['zone']} Lung Parenchyma (Satellite Nodule)"
+                extra_findings.append(nod)
+            else:
+                site_conf = round(max(0.56, float(base["confidence"]) * (0.94 - 0.04 * (idx - 2))), 3)
+                extra_findings.append({
+                    "id": f"{base['id']}-NODULE{idx}",
+                    "label": f"Pulmonary Nodule / Satellite Lesion (Site {idx})",
+                    "anatomical_location": f"{pk['side']} {pk['zone']} Lung Parenchyma (Satellite Focus {idx})",
+                    "confidence": site_conf,
+                    "uncertainty": base["uncertainty"],
+                    "severity": "Moderate-High (Suspected Metastatic / Satellite Nodule)",
+                    "bounding_box": pk["box"],
+                    "evidence_text": "Discrete intra-parenchymal pulmonary nodule adjacent to primary mass; evaluate for satellite/metastatic involvement.",
+                    "is_critical": False,
+                    **({"resolved_modality": base["resolved_modality"]} if base.get("resolved_modality") else {}),
+                })
+
+        other_findings: List[Dict[str, Any]] = []
+        for i, f in enumerate(scored):
+            if i == ca_idx or i == nod_idx:
+                continue
+            bb = f.get("bounding_box")
+            if bb is not None and any(self._boxes_close_or_overlapping(bb, ub, min_dim) for ub in used_boxes):
+                continue
+            other_findings.append(f)
+
+        return ([base] + extra_findings + other_findings)[:4]
+
     def _refine_boxes_with_biomedclip(
         self,
         pil_img: Image.Image,
@@ -1199,6 +1569,7 @@ class AbnormalityDetector:
         self,
         pil_img: Image.Image,
         mod_key: str,
+        ct_region: Optional[str] = None,
     ) -> Dict[str, Any]:
         """
         Border-safe, marker-resistant image-adaptive saliency ROI localizer.
@@ -1450,13 +1821,98 @@ class AbnormalityDetector:
             }
 
         if mod_key == "CT":
+            rgb96 = np.asarray(
+                pil_img.convert("RGB").resize((grid, grid), Image.Resampling.BILINEAR),
+                dtype=np.float32,
+            ) / 255.0
+            sat_map = np.max(rgb96, axis=2) - np.min(rgb96, axis=2)
+            sat_mask = self._box_blur((sat_map > 0.14).astype(np.float32), radius=1) > 0.10
+            g_clean = g_med.copy()
+            g_clean[sat_mask] = 0.0
+
+            if ct_region != "head":
+                # Chest CT: Flood-fill outside chest wall so ONLY enclosed aerated lung cavities are analyzed
+                barrier = g_med >= 0.36
+                barrier[:3, :] = False
+                barrier[-3:, :] = False
+                barrier[:, :3] = False
+                barrier[:, -3:] = False
+                ext = np.zeros((grid, grid), dtype=bool)
+                q: deque[Tuple[int, int]] = deque()
+                for y in range(grid):
+                    for x in (0, grid - 1):
+                        if not barrier[y, x] and not ext[y, x]:
+                            ext[y, x] = True
+                            q.append((y, x))
+                for x in range(grid):
+                    for y in (0, grid - 1):
+                        if not barrier[y, x] and not ext[y, x]:
+                            ext[y, x] = True
+                            q.append((y, x))
+                while q:
+                    cy, cx = q.popleft()
+                    for dy, dx in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+                        ny, nx = cy + dy, cx + dx
+                        if 0 <= ny < grid and 0 <= nx < grid and not ext[ny, nx] and not barrier[ny, nx]:
+                            ext[ny, nx] = True
+                            q.append((ny, nx))
+
+                enclosed_body = ~ext
+                bys, bxs = np.where(enclosed_body)
+                if len(bxs) >= 20:
+                    body_cx = int(round(float(np.mean(bxs))))
+                    body_w = int(bxs.max() - bxs.min())
+                else:
+                    body_cx = (ix0 + ix1) // 2
+                    body_w = max(20, ix1 - ix0)
+                trachea_band = max(5, int(0.085 * body_w))
+
+                trapped_air = enclosed_body & (g_med < 0.35) & (~sat_mask)
+                trapped_air[:, max(0, body_cx - trachea_band):min(grid, body_cx + trachea_band + 1)] = False
+
+                if int(np.sum(trapped_air)) >= 60:
+                    lung_zone = self._box_blur(trapped_air.astype(np.float32), radius=3) > 0.22
+                    lung_zone[:, max(0, body_cx - trachea_band):min(grid, body_cx + trachea_band + 1)] = False
+                    air_halo = self._box_blur(trapped_air.astype(np.float32), radius=5)
+
+                    ct_peaks = self._extract_ct_lung_peaks(
+                        g_clean=g_clean,
+                        lung_zone=lung_zone,
+                        air_halo=air_halo,
+                        sat_mask=sat_mask,
+                        bounds=(iy0, ix0, iy1, ix1),
+                        body_cx=body_cx,
+                        img_size=(w, h),
+                        bc_weight=None,
+                    )
+                    if ct_peaks:
+                        sal = np.maximum(0.0, g_clean - 0.30) * lung_zone.astype(np.float32) * air_halo
+                        max_sal = float(np.max(sal)) or 1.0
+                        return {
+                            "primary": ct_peaks[0]["box"],
+                            "secondary": ct_peaks[1]["box"] if len(ct_peaks) > 1 else ct_peaks[0]["box"],
+                            "ct_peaks": ct_peaks,
+                            "g_clean": g_clean,
+                            "lung_zone": lung_zone,
+                            "air_halo": air_halo,
+                            "sat_mask": sat_mask,
+                            "bounds": (iy0, ix0, iy1, ix1),
+                            "body_cx": body_cx,
+                            "location": f"{ct_peaks[0]['side']} {ct_peaks[0]['zone']} Lung Parenchyma",
+                            "side": ct_peaks[0]["side"],
+                            "saliency_map": sal / max_sal,
+                        }
+
+            # Cranial / fallback CT density ring localizer
             saliency_map = np.zeros_like(g_med)
             best_score = -1e9
             best_pos = ((iy0 + iy1) // 2, (ix0 + ix1) // 2)
             for py in range(max(iy0 + 8, 16), min(iy1 - 8, 82), 3):
                 for px in range(max(ix0 + 8, 14), min(ix1 - 8, 84), 3):
-                    inner = _win_mean(g_med, py - 4, px - 4, py + 4, px + 4)
-                    ring = _win_mean(g_med, py - 12, px - 12, py + 12, px + 12)
+                    if sat_mask[py, px]:
+                        continue
+                    inner = _win_mean(g_clean, py - 4, px - 4, py + 4, px + 4)
+                    ring = _win_mean(g_clean, py - 12, px - 12, py + 12, px + 12)
                     if inner > 0.90:
                         continue
                     score = 0.6 * (inner - ring) + 0.4 * inner
@@ -1508,7 +1964,8 @@ class AbnormalityDetector:
         self,
         norm_image: np.ndarray,
         pil_img: Image.Image,
-        modality: str = "X-Ray"
+        modality: str = "X-Ray",
+        allow_cross_route: bool = True,
     ) -> Tuple[List[Dict[str, Any]], List[str]]:
         """
         Runs multimodal clinical inference on the normalized medical scan.
@@ -1529,12 +1986,26 @@ class AbnormalityDetector:
 
         self.load_microsoft_biomedclip()
 
-        # Smart Auto-Routing for generic X-Ray when real BiomedCLIP is active
+        # Smart Auto-Routing for generic X-Ray and CT <-> MRI verification when real BiomedCLIP is active
+        ct_region: Optional[str] = None
+        resolved_override: Optional[str] = None
         if mod_key == "X-Ray" and "CHEST" not in mod_upper:
             mod_key = self._detect_xray_submodality(pil_img)
+        elif mod_key in ("CT", "MRI"):
+            new_mod, ct_region = self._detect_ct_mri_route(
+                pil_img, mod_key, allow_cross_route=allow_cross_route
+            )
+            if new_mod != mod_key:
+                resolved_override = new_mod
+                mod_key = new_mod
 
         # 1. Execute Real Microsoft BiomedCLIP Zero-Shot Inference if loaded
-        real_result = self._run_real_biomedclip_inference(pil_img, mod_key)
+        real_result = self._run_real_biomedclip_inference(
+            pil_img,
+            mod_key,
+            ct_region=ct_region,
+            resolved_modality_override=resolved_override,
+        )
         if real_result is not None:
             return real_result
 

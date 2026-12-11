@@ -335,6 +335,8 @@ class ReportGenerator:
                 return "Musculoskeletal Joint"
             return "Brain & Cranium"
         if "CT" in mod_upper:
+            if any(k in text for k in ("lung", "pulmonary", "bronchogenic", "nodule", "pleural", "chest", "thorax", "carcinoma")):
+                return "Chest / Thorax"
             if any(k in text for k in ("brain", "head", "intracranial", "hemorrhage", "stroke")):
                 return "Head / Brain"
             if any(k in text for k in ("appendic", "liver", "hepatic", "renal", "kidney", "aorta", "abdom")):
@@ -427,7 +429,8 @@ class ReportGenerator:
     _SECTION_KEYWORD_MAP: Dict[str, List[str]] = {
         # X-Ray sections
         "Lungs": [
-            "consolidation", "nodule", "mass", "pneumonia", "atelectasis",
+            "consolidation", "nodule", "mass", "cancer", "carcinoma", "bronchogenic",
+            "malignancy", "tumor", "metastatic", "pneumonia", "atelectasis",
             "emphysema", "fibrosis", "effusion", "pneumothorax", "lung",
             "pulmonary", "opacity", "infiltrate",
         ],
@@ -441,8 +444,9 @@ class ReportGenerator:
         "Soft Tissues": ["soft tissue", "swelling", "effusion", "thyroid", "hernia"],
         # CT sections
         "Parenchyma": [
-            "consolidation", "nodule", "mass", "ground glass", "fibrosis",
-            "emphysema", "bronchiectasis", "lung", "pulmonary",
+            "consolidation", "nodule", "mass", "cancer", "carcinoma", "bronchogenic",
+            "malignancy", "tumor", "metastatic", "spiculated", "lesion", "ground glass",
+            "fibrosis", "emphysema", "bronchiectasis", "lung", "pulmonary",
         ],
         "Vasculature": ["embolism", "pe", "aneurysm", "aorta", "vascular", "vessel"],
         "Mediastinum": ["mediastinum", "lymph node", "lymphadenopathy", "thymus"],

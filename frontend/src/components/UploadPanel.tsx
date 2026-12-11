@@ -66,12 +66,12 @@ const CLINICAL_PRESETS: PresetCase[] = [
     history: 'History of mild migraine; no prior neurosurgical intervention.',
   },
   {
-    label: 'Lung Nodule (CT)',
+    label: 'Lung Cancer / Nodule (CT)',
     modality: 'CT',
     patientId: 'PT-2026-1188',
     age: '62',
     gender: 'Male',
-    symptoms: 'Mild exertional dyspnea and dry cough for 2 months. Denies hemoptysis.',
+    symptoms: 'Persistent cough, mild exertional dyspnea, and unintentional weight loss over 2 months.',
     history: 'Former smoker (25 pack-years), mild essential hypertension.',
   },
   {
@@ -129,12 +129,22 @@ export const UploadPanel: React.FC<UploadPanelProps> = ({
 
   const autoRouteModalityFromFile = (selectedFile: File) => {
     const lower = selectedFile.name.toLowerCase();
+    if (/(lung|cancer|carcinoma|nodule|chest_ct|head_ct|thorax|pulmonary|luna|_ct\b|\bct_)/.test(lower)) {
+      handleModalitySelect('CT');
+      return;
+    }
     if (lower.endsWith('.nii') || lower.endsWith('.nii.gz') || lower.endsWith('.nrrd')) {
       if (/(flair|t1ce|t1|t2|dwi|adc|brats|mri|brain|spine)/.test(lower)) {
         handleModalitySelect('MRI');
       } else if (/(ct|luna|chest_ct|head_ct)/.test(lower)) {
         handleModalitySelect('CT');
       }
+      return;
+    }
+    if (/(flair|t1ce|brats|brain_mri|spine_mri|\bmri\b)/.test(lower)) {
+      handleModalitySelect('MRI');
+    } else if (/(fracture|bone|wrist|hand|ankle|knee_xray)/.test(lower)) {
+      handleModalitySelect('X-Ray (Bone / Fracture)');
     }
   };
 
@@ -327,8 +337,8 @@ export const UploadPanel: React.FC<UploadPanelProps> = ({
                     <p className="text-xs font-semibold text-[#292524] truncate">
                       {mriVolumeFiles.length > 1
                         ? `${mriVolumeFiles.length} MRI sequences loaded (${mriVolumeFiles
-                            .map((f) => detectMriSequenceTag(f.name))
-                            .join(', ')})`
+                          .map((f) => detectMriSequenceTag(f.name))
+                          .join(', ')})`
                         : file.name}
                     </p>
                     <p className="text-[11px] text-[#78716C] tabular-nums">
