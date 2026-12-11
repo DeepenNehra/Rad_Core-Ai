@@ -1293,22 +1293,20 @@ class AbnormalityDetector:
         cands: List[Tuple[float, int, int]] = []
         for py in range(max(iy0 + 5, 8), min(iy1 - 5, grid - 6), 2):
             for px in range(max(ix0 + 5, 8), min(ix1 - 5, grid - 6), 2):
-                if not lung_zone[py, px] or sat_mask[py, px] or air_halo[py, px] < 0.20:
+                if not lung_zone[py, px] or sat_mask[py, px]:
                     continue
                 inner = float(np.mean(g_clean[py - 2:py + 3, px - 2:px + 3]))
                 halo = g_clean[max(0, py - 7):min(grid, py + 8), max(0, px - 7):min(grid, px + 8)]
                 p25_air = float(np.percentile(halo, 25))
-                if inner < 0.42 or inner > 0.86 or p25_air > 0.34:
+                if inner < 0.42 or inner > 0.86 or p25_air > 0.42:
                     continue
-                # Require enclosed dark lung (trapped_air, NEVER exterior fat/air) in >=2 cardinal directions!
-                # Posterior ribs & outer chest walls only touch trapped_air on 1 inner side -> 100% rejected.
-                cardinal_trapped = (
-                    int(bool(np.any(trapped_air[max(0, py - 8):max(1, py - 2), max(0, px - 2):min(grid, px + 3)])))
-                    + int(bool(np.any(trapped_air[min(grid - 1, py + 3):min(grid, py + 9), max(0, px - 2):min(grid, px + 3)])))
-                    + int(bool(np.any(trapped_air[max(0, py - 2):min(grid, py + 3), max(0, px - 8):max(1, px - 2)])))
-                    + int(bool(np.any(trapped_air[max(0, py - 2):min(grid, py + 3), min(grid - 1, px + 3):min(grid, px + 9)])))
-                )
-                if cardinal_trapped < 2:
+                # Require enclosed dark lung (trapped_air) on two OPPOSITE sides (vertical or horizontal)
+                # so outer/posterior rib arcs (which only touch lung on one side) are 100% excluded.
+                up_air = bool(np.any(trapped_air[max(0, py - 9):max(1, py - 2), max(0, px - 2):min(grid, px + 3)]))
+                dn_air = bool(np.any(trapped_air[min(grid - 1, py + 3):min(grid, py + 10), max(0, px - 2):min(grid, px + 3)]))
+                lf_air = bool(np.any(trapped_air[max(0, py - 2):min(grid, py + 3), max(0, px - 9):max(1, px - 2)]))
+                rt_air = bool(np.any(trapped_air[max(0, py - 2):min(grid, py + 3), min(grid - 1, px + 3):min(grid, px + 10)]))
+                if not ((up_air and dn_air) or (lf_air and rt_air)):
                     continue
                 bw = float(bc_weight[py, px]) if bc_weight is not None else 1.0
                 sc = (inner - p25_air) * (0.35 + float(air_halo[py, px])) * bw
