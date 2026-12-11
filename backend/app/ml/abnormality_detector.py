@@ -1272,6 +1272,7 @@ class AbnormalityDetector:
     def _extract_ct_lung_peaks(
         self,
         g_clean: np.ndarray,
+        trapped_air: np.ndarray,
         lung_zone: np.ndarray,
         air_halo: np.ndarray,
         sat_mask: np.ndarray,
@@ -1280,7 +1281,7 @@ class AbnormalityDetector:
         img_size: Tuple[int, int],
         bc_weight: Optional[np.ndarray] = None,
     ) -> List[Dict[str, Any]]:
-        """Extract intra-parenchymal lung tumor & nodule peaks using dark-lung halo contrast."""
+        """Extract intra-parenchymal lung tumor & nodule peaks using enclosed trapped-air enclosure."""
         iy0, ix0, iy1, ix1 = bounds
         grid = g_clean.shape[0]
         w, h = img_size
@@ -1297,17 +1298,17 @@ class AbnormalityDetector:
                 inner = float(np.mean(g_clean[py - 2:py + 3, px - 2:px + 3]))
                 halo = g_clean[max(0, py - 7):min(grid, py + 8), max(0, px - 7):min(grid, px + 8)]
                 p25_air = float(np.percentile(halo, 25))
-                if inner < 0.42 or inner > 0.88 or p25_air > 0.34:
+                if inner < 0.42 or inner > 0.86 or p25_air > 0.34:
                     continue
-                # Require aerated lung (<0.36) in at least 2 of 4 cardinal directions within 7px
-                # so solid posterior ribs / anterior chest wall edges are never boxed as lung nodules
-                cardinal_air = (
-                    int(float(np.min(g_clean[max(0, py - 8):max(1, py - 2), max(0, px - 2):min(grid, px + 3)])) < 0.35)
-                    + int(float(np.min(g_clean[min(grid - 1, py + 3):min(grid, py + 9), max(0, px - 2):min(grid, px + 3)])) < 0.35)
-                    + int(float(np.min(g_clean[max(0, py - 2):min(grid, py + 3), max(0, px - 8):max(1, px - 2)])) < 0.35)
-                    + int(float(np.min(g_clean[max(0, py - 2):min(grid, py + 3), min(grid - 1, px + 3):min(grid, px + 9)])) < 0.35)
+                # Require enclosed dark lung (trapped_air, NEVER exterior fat/air) in >=2 cardinal directions!
+                # Posterior ribs & outer chest walls only touch trapped_air on 1 inner side -> 100% rejected.
+                cardinal_trapped = (
+                    int(bool(np.any(trapped_air[max(0, py - 8):max(1, py - 2), max(0, px - 2):min(grid, px + 3)])))
+                    + int(bool(np.any(trapped_air[min(grid - 1, py + 3):min(grid, py + 9), max(0, px - 2):min(grid, px + 3)])))
+                    + int(bool(np.any(trapped_air[max(0, py - 2):min(grid, py + 3), max(0, px - 8):max(1, px - 2)])))
+                    + int(bool(np.any(trapped_air[max(0, py - 2):min(grid, py + 3), min(grid - 1, px + 3):min(grid, px + 9)])))
                 )
-                if cardinal_air < 2:
+                if cardinal_trapped < 2:
                     continue
                 bw = float(bc_weight[py, px]) if bc_weight is not None else 1.0
                 sc = (inner - p25_air) * (0.35 + float(air_halo[py, px])) * bw
@@ -1353,12 +1354,13 @@ class AbnormalityDetector:
     ) -> None:
         """Weight enclosed lung lesion candidates by BiomedCLIP thoracic quadrant cancer/nodule margin."""
         g_clean = roi.get("g_clean")
+        trapped_air = roi.get("trapped_air")
         lung_zone = roi.get("lung_zone")
         air_halo = roi.get("air_halo")
         sat_mask = roi.get("sat_mask")
         bounds = roi.get("bounds")
         body_cx = roi.get("body_cx")
-        if g_clean is None or lung_zone is None or air_halo is None or bounds is None or body_cx is None:
+        if g_clean is None or trapped_air is None or lung_zone is None or air_halo is None or bounds is None or body_cx is None:
             return
 
         crop_feats, patch_norm, info = precomputed_crops
@@ -1386,6 +1388,7 @@ class AbnormalityDetector:
 
         ct_peaks = self._extract_ct_lung_peaks(
             g_clean=g_clean,
+            trapped_air=trapped_air,
             lung_zone=lung_zone,
             air_halo=air_halo,
             sat_mask=sat_mask if sat_mask is not None else np.zeros_like(g_clean, dtype=bool),
@@ -1454,9 +1457,20 @@ class AbnormalityDetector:
                 })
 
         other_findings: List[Dict[str, Any]] = []
+        bcx_ratio = (float(roi.get("body_cx", 48)) / 96.0)
         for i, f in enumerate(scored):
             if i == ca_idx or i == nod_idx:
                 continue
+            lbl = f.get("label", "")
+            if "Lymphadenopathy" in lbl or "Mediastinal" in lbl:
+                bw_m = max(24, int(round(w * 0.14)))
+                bh_m = max(24, int(round(h * 0.14)))
+                f["bounding_box"] = {
+                    "x": max(4, min(int(round(bcx_ratio * w - bw_m * 0.5)), w - bw_m - 4)),
+                    "y": max(4, min(int(round(0.42 * h - bh_m * 0.5)), h - bh_m - 4)),
+                    "width": bw_m,
+                    "height": bh_m,
+                }
             bb = f.get("bounding_box")
             if bb is not None and any(self._boxes_close_or_overlapping(bb, ub, min_dim) for ub in used_boxes):
                 continue
@@ -1887,6 +1901,7 @@ class AbnormalityDetector:
 
                     ct_peaks = self._extract_ct_lung_peaks(
                         g_clean=g_clean,
+                        trapped_air=trapped_air,
                         lung_zone=lung_zone,
                         air_halo=air_halo,
                         sat_mask=sat_mask,
@@ -1903,6 +1918,7 @@ class AbnormalityDetector:
                             "secondary": ct_peaks[1]["box"] if len(ct_peaks) > 1 else ct_peaks[0]["box"],
                             "ct_peaks": ct_peaks,
                             "g_clean": g_clean,
+                            "trapped_air": trapped_air,
                             "lung_zone": lung_zone,
                             "air_halo": air_halo,
                             "sat_mask": sat_mask,

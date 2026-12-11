@@ -212,6 +212,36 @@ CDS_KNOWLEDGE_BASE: Dict[str, Dict[str, Any]] = {
     },
 
     # ------------------ CT Pathologies ------------------
+    "Mediastinal Lymphadenopathy": {
+        "differentials": [
+            {
+                "diagnosis": "Malignant Hilar / Mediastinal Nodal Metastasis (Lung Cancer Spread)",
+                "probability": 0.54,
+                "evidence": "Enlarged mediastinal / subcarinal lymph nodes accompanying thoracic mass.",
+            },
+            {
+                "diagnosis": "Granulomatous Lymphadenopathy (Sarcoidosis / Tuberculosis)",
+                "probability": 0.28,
+                "evidence": "Bilateral symmetric or calcified hilar nodal enlargement.",
+            },
+            {
+                "diagnosis": "Thoracic Lymphoma",
+                "probability": 0.18,
+                "evidence": "Confluent anterior or middle mediastinal nodal conglomerate.",
+            },
+        ],
+        "urgency_stratification": "High Priority — Perform EBUS-TBNA nodal staging alongside PET-CT.",
+        "suggested_confirmatory_tests": [
+            "18F-FDG PET-CT scan for nodal metabolic activity",
+            "Endobronchial Ultrasound-Guided Transbronchial Needle Aspiration (EBUS-TBNA)",
+        ],
+        "treatment_considerations_draft": [
+            "Histopathological nodal staging prior to definitive surgical vs chemoradiation plan",
+        ],
+        "guidelines_referenced": [
+            "NCCN Non-Small Cell Lung Cancer Staging Guidelines (IASLC Nodal Map)",
+        ],
+    },
     "Lung Cancer / Bronchogenic Carcinoma": {
         "differentials": [
             {
@@ -798,6 +828,8 @@ class CDSEngine:
         for finding in findings:
             label = finding.get("label", "")
             kb_entry = self._match_finding_to_kb(label)
+            if kb_entry is DEFAULT_CDS and len(findings) > 1:
+                continue
 
             # Add differentials with finding-specific weighting
             for diff in kb_entry.get("differentials", []):
